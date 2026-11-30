@@ -11,12 +11,10 @@ info:
     - Belva Charissa P H (18224051) - Mobile Developer (PWAM)
   version: 1.0.0
 servers:
-  - url: https://sigap.stei.fun/api
-    description: Production STB Gateway (via Cloudflare Tunnel K01)
-  - url: http://localhost:8080/api
-    description: Local Gateway (Nginx Reverse Proxy)
+  - url: https://coffee.stei.fun/api
+    description: Production (Cloudflare Tunnel — coffee.stei.fun → localhost:3000)
   - url: http://localhost:3000/api
-    description: Direct Core Service (Local Node.js)
+    description: Local Development (Node.js Express)
 
 tags:
   - name: Health

@@ -19,7 +19,8 @@ import { INITIAL_FASKES, INITIAL_OBAT, INITIAL_KARTU_SIAGA } from '../contexts/d
 const DEFAULT_TIMEOUT_MS = 5000;
 
 // Hostname terdaftar sesuai aturan kelas K01/K02
-let activeBaseUrl = 'https://sigap.stei.fun/api';
+// coffee.stei.fun = Cloudflare Tunnel ke localhost:3000 (backend Express SIGAP)
+let activeBaseUrl = 'https://coffee.stei.fun/api';
 let activeKkbSubdomain = 'budaya'; // Default subdomain KKB (bisa diubah saat subdomain resmi aktif)
 let authToken = null;
 let currentActiveUser = null;
