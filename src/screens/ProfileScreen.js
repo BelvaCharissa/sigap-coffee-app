@@ -8,6 +8,7 @@ import {
   Alert,
   StatusBar,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -53,6 +54,25 @@ export default function ProfileScreen({ navigation }) {
     Alert.alert(
       res.isLive ? 'Server STB Online!' : 'Mode Siaga Mandiri',
       `URL: ${ApiService.getBaseUrl()}\nStatus: ${res.isLive ? 'HTTP 200 OK (JWT Aktif)' : 'Offline Cache Aktif'}`
+    );
+  };
+
+  const handleOpenSwagger = () => {
+    const swaggerUrl = `${ApiService.getBaseUrl().replace('/api', '')}/docs`;
+    Alert.alert(
+      'Dokumentasi OpenAPI / Swagger',
+      `Spesifikasi Kontrak Resmi SIGAP:\n• Standar: OpenAPI 3.0.3 (openapi.yaml)\n• Endpoint Swagger UI: ${swaggerUrl}\n• Keamanan: Bearer JWT & X-API-Key\n• Endpoints: 15+ jalur faskes, stok, rute aman, kartu siaga & trip step.\n\nBuka tampilan interaktif Swagger UI di peramban web?`,
+      [
+        { text: 'Tutup', style: 'cancel' },
+        {
+          text: 'Buka Swagger UI',
+          onPress: () => {
+            Linking.openURL(swaggerUrl).catch(() => {
+              Alert.alert('Info', `URL Swagger: ${swaggerUrl}`);
+            });
+          },
+        },
+      ]
     );
   };
 
@@ -175,7 +195,22 @@ export default function ProfileScreen({ navigation }) {
             )}
           </TouchableOpacity>
 
-          {/* Menu 5: Keluar / Ganti Akun */}
+          {/* Menu 5: Dokumentasi Swagger / OpenAPI */}
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={handleOpenSwagger}
+            activeOpacity={0.7}
+          >
+            <View style={styles.menuLeft}>
+              <View style={[styles.menuIconWrap, { backgroundColor: '#DCFCE7' }]}>
+                <Ionicons name="document-text-outline" size={19} color="#15803D" />
+              </View>
+              <Text style={styles.menuTitle}>Dokumentasi Swagger API (/docs)</Text>
+            </View>
+            <Ionicons name="open-outline" size={17} color="#889C91" />
+          </TouchableOpacity>
+
+          {/* Menu 6: Keluar / Ganti Akun */}
           <TouchableOpacity
             style={[styles.menuItem, { borderBottomWidth: 0 }]}
             onPress={handleLogout}

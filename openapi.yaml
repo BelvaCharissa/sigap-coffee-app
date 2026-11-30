@@ -527,3 +527,40 @@ paths:
       responses:
         '200':
           description: Data antrean sehatdekat (live atau fallback siaga)
+
+  /peer/kkb-events:
+    get:
+      tags: [Peer Integrations]
+      summary: Integrasi Kelompok 3 - KKB (Acara Budaya Besar & Apotek Siaga Terdekat)
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+          example: '2026-12-01'
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+          example: '2026-12-31'
+        - name: min_attendance
+          in: query
+          schema:
+            type: integer
+            default: 500
+          example: 500
+      responses:
+        '200':
+          description: Daftar acara budaya besar dengan jumlah pengunjung >= 500
+
+  /users/me/trips:
+    get:
+      tags: [Rute Aman]
+      summary: Mengambil rute perjalanan dan cek berapa step navigasi turn-by-turn ke apotek terdekat
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Data trip rute dengan total_steps dan rincian langkah instruksi
