@@ -6,9 +6,9 @@
  * 1. Konsumsi API Microservice SIGAP (Endpoints /api/...)
  * 2. Autentikasi JWT (Bearer token) untuk login/register pengguna (Bonus TST +10%)
  * 3. Autentikasi API Key (X-API-Key) untuk akses publik antar kelompok
- * 4. Integrasi Minimal 2 Kelompok Lain:
- *    - Kelompok 1: JalanAman (K01: https://jalanaman.stei.fun/api)
- *    - Kelompok 2: SehatDekat (K02: https://sehatdekat.stei.site/api)
+ * 4. Integrasi Kelompok Lain:
+ *    - Kelompok KKB: Acara Budaya Besar (GET /api/events?from={}&to={}&min_attendance=500 di https://<subdomain-kkb>.stei.fun)
+ *    - Trip Navigasi & Cek Step ke Apotek Terdekat (GET /users/me/trips)
  * 5. Circuit breaker & timeout (3000 - 5000ms)
  * 6. Penanganan Resilient: Loading, Pesan Error, & Fallback Offline Cache agar aplikasi TIDAK PERNAH CRASH
  * 7. Base URL dinamis (Cloudflare Tunnel, Local Laptop IP, atau STB Gateway)
@@ -543,117 +543,7 @@ export class ApiService {
   }
 
   // ====================================================
-  // 8. INTEGRASI KELOMPOK 1: JalanAman (K01: https://jalanaman.stei.fun/api)
-  // ====================================================
-  static async fetchPeerJalanAmanReports() {
-    // 1. Coba lewat proxy backend kita
-    try {
-      const res = await fetchWithTimeout(`${activeBaseUrl}/peer/jalanaman`, {}, 3000);
-      if (res.ok) {
-        const json = await res.json();
-        return json;
-      }
-    } catch (_) {}
-
-    // 2. Panggil langsung API JalanAman
-    const targetUrl = 'https://jalanaman.stei.fun/api/reports?city=bandung';
-    try {
-      const res = await fetchWithTimeout(targetUrl, {
-        headers: {
-          'X-API-Key': 'SIGAP-PWAM-PARTNER-KEY-2026',
-          'User-Agent': 'SIGAP-PWAM-App/1.0',
-        },
-      }, 3000);
-
-      if (!res.ok) throw new Error(`JalanAman status ${res.status}`);
-      const data = await res.json();
-      return {
-        status: 'Online',
-        source: 'jalanaman.stei.fun',
-        data,
-      };
-    } catch (err) {
-      return {
-        status: 'Mock / Cache Siaga',
-        source: 'Mock Kontrak OpenAPI jalanaman.stei.fun',
-        message: 'Endpoint peer kelompok JalanAman sedang offline, menggunakan data sinkronisasi lokal.',
-        data: [
-          {
-            id: 'ja_rep_1',
-            lokasi: 'Jl. Pasteur simpang Surya Sumantri',
-            status: 'Banjir 30cm',
-            kondisi: 'Macet Tersendat',
-            waktu: '15 menit lalu',
-          },
-          {
-            id: 'ja_rep_2',
-            lokasi: 'Jl. Supratman dekat PPI',
-            status: 'Lancar',
-            kondisi: 'Gerimis Ringan',
-            waktu: '35 menit lalu',
-          },
-        ],
-      };
-    }
-  }
-
-  // ====================================================
-  // 9. INTEGRASI KELOMPOK 2: SehatDekat (K02: https://sehatdekat.stei.site/api)
-  // ====================================================
-  static async fetchPeerSehatDekatQueues() {
-    // 1. Coba lewat proxy backend kita
-    try {
-      const res = await fetchWithTimeout(`${activeBaseUrl}/peer/sehatdekat`, {}, 3000);
-      if (res.ok) {
-        const json = await res.json();
-        return json;
-      }
-    } catch (_) {}
-
-    // 2. Panggil langsung API SehatDekat
-    const targetUrl = 'https://sehatdekat.stei.site/api/queues';
-    try {
-      const res = await fetchWithTimeout(targetUrl, {
-        headers: {
-          'X-API-Key': 'SIGAP-HEALTH-KEY-2026',
-        },
-      }, 3000);
-
-      if (!res.ok) throw new Error(`SehatDekat status ${res.status}`);
-      const data = await res.json();
-      return {
-        status: 'Online',
-        source: 'sehatdekat.stei.site',
-        data,
-      };
-    } catch (err) {
-      return {
-        status: 'Mock / Cache Siaga',
-        source: 'Mock Kontrak OpenAPI sehatdekat.stei.site',
-        message: 'Endpoint SehatDekat belum aktif di Registry, menampilkan antrean simulasi terintegrasi.',
-        data: [
-          {
-            faskes: 'Apotek Kimia Farma Dago',
-            antreanResep: 3,
-            estimasiTungguMenit: 8,
-          },
-          {
-            faskes: 'Puskesmas Dago Girang',
-            antreanPoliUmum: 14,
-            estimasiTungguMenit: 35,
-          },
-          {
-            faskes: 'RS Santo Borromeus (IGD)',
-            statusIGD: 'Siaga Normal',
-            kapasitasTersedia: 6,
-          },
-        ],
-      };
-    }
-  }
-
-  // ====================================================
-  // 10. INTEGRASI KELOMPOK 3 (KKB): Acara Budaya Besar
+  // 8. INTEGRASI KELOMPOK (KKB): Acara Budaya Besar
   // GET /api/events?from={YYYY-MM-DD}&to={YYYY-MM-DD}&min_attendance=500
   // Base URL: https://<subdomain-kkb>.stei.fun
   // Publik tanpa key, rate limit ~10 req/detik per IP (burst 40)

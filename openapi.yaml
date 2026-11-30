@@ -36,7 +36,7 @@ tags:
   - name: Inter-Group Public
     description: Endpoint Terbuka untuk Integrasi Kelompok Lain via X-API-Key
   - name: Peer Integrations
-    description: Integrasi Konsumsi API Kelompok Lain (JalanAman & SehatDekat)
+    description: Integrasi Konsumsi API Kelompok Lain (Kelompok KKB: Acara Budaya Besar & Trip Navigasi)
 
 components:
   securitySchemes:
@@ -512,26 +512,10 @@ paths:
         '200':
           description: Peringatan bahaya jalan aktif
 
-  /peer/jalanaman:
-    get:
-      tags: [Peer Integrations]
-      summary: Integrasi Kelompok 1 - JalanAman (Smart City & Titik Banjir)
-      responses:
-        '200':
-          description: Data laporan jalanaman (live atau fallback siaga)
-
-  /peer/sehatdekat:
-    get:
-      tags: [Peer Integrations]
-      summary: Integrasi Kelompok 2 - SehatDekat (Antrean Faskes & Kapasitas IGD)
-      responses:
-        '200':
-          description: Data antrean sehatdekat (live atau fallback siaga)
-
   /peer/kkb-events:
     get:
       tags: [Peer Integrations]
-      summary: Integrasi Kelompok 3 - KKB (Acara Budaya Besar & Apotek Siaga Terdekat)
+      summary: Integrasi Kelompok KKB (Acara Budaya Besar & Apotek Siaga Terdekat)
       parameters:
         - name: from
           in: query

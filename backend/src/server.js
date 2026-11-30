@@ -22,6 +22,19 @@ app.use(express.urlencoded({ extended: true }));
 const webDir = path.join(__dirname, '../../web');
 app.use('/web', express.static(webDir));
 
+// Swagger UI mount at /api/docs and /docs
+try {
+  const swaggerUi = require('swagger-ui-express');
+  const YAML = require('yamljs');
+  const openapiPath = path.join(__dirname, '../openapi.yaml');
+  const swaggerDocument = YAML.load(openapiPath);
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+  console.log('✅ Swagger UI mounted at /api/docs and /docs');
+} catch (err) {
+  console.warn('⚠️ Swagger UI tidak dapat dimuat:', err.message);
+}
+
 // Request logger for STB / dev console
 app.use((req, res, next) => {
   const start = Date.now();

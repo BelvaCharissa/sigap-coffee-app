@@ -595,30 +595,32 @@ router.get('/public/hazard-alerts', verifyApiKey, (req, res) => {
 // ----------------------------------------------------
 // 9. PEER INTEGRATION PROXIES (Memakai API Kelompok Lain)
 // TST Tugas 3 & PWAM Deliverable #3 (Slide 14-16 & 22)
-// Kelompok 1: JalanAman (Smart City & Titik Banjir)
-// Kelompok 2: SehatDekat (Health & Antrean Faskes)
+// Kelompok KKB (Acara Budaya Besar) & Trip Navigasi
 // ----------------------------------------------------
-router.get('/peer/jalanaman', async (req, res) => {
-  const PEER_URL = process.env.PEER_JALANAMAN_URL || 'https://jalanaman.stei.fun/api';
-  const PEER_KEY = process.env.PEER_JALANAMAN_KEY || 'SIGAP-PWAM-PARTNER-KEY-2026';
+router.get('/peer/kkb', async (req, res) => {
+  const KKB_SUBDOMAIN = process.env.KKB_SUBDOMAIN || 'budaya';
+  const KKB_URL = `https://${KKB_SUBDOMAIN}.stei.fun/api/events`;
+  const from = req.query.from || new Date().toISOString().split('T')[0];
+  const to = req.query.to || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+  const minAttendance = req.query.min_attendance || 500;
 
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
 
-    const peerResp = await fetch(`${PEER_URL}/reports?city=bandung`, {
+    const peerResp = await fetch(`${KKB_URL}?from=${from}&to=${to}&min_attendance=${minAttendance}`, {
       signal: controller.signal,
-      headers: { 'X-API-Key': PEER_KEY, 'User-Agent': 'SIGAP-Peer-Consumer/1.0' },
+      headers: { 'Accept': 'application/json', 'User-Agent': 'SIGAP-PWAM-Consumer/1.0' },
     });
     clearTimeout(timer);
 
-    if (!peerResp.ok) throw new Error(`Peer HTTP ${peerResp.status}`);
+    if (!peerResp.ok) throw new Error(`Peer KKB HTTP ${peerResp.status}`);
     const data = await peerResp.json();
 
     return res.json({
       success: true,
       status: 'Online',
-      source: 'jalanaman.stei.fun (Live Peer API)',
+      source: `${KKB_SUBDOMAIN}.stei.fun (Live Peer API)`,
       data,
     });
   } catch (err) {
@@ -626,77 +628,96 @@ router.get('/peer/jalanaman', async (req, res) => {
     res.json({
       success: true,
       status: 'Fallback / Cache Siaga',
-      source: 'Mock Kontrak OpenAPI jalanaman.stei.fun',
-      warning: 'Layanan peer JalanAman sedang offline, menggunakan data sinkronisasi lokal agar aplikasi tidak crash.',
+      source: `Mock Kontrak OpenAPI ${KKB_SUBDOMAIN}.stei.fun`,
+      warning: 'Layanan peer KKB sedang offline/maintenance, menggunakan data sinkronisasi lokal agar aplikasi tidak crash.',
       data: [
         {
-          id: 'ja_rep_1',
-          lokasi: 'Jl. Pasteur simpang Surya Sumantri',
-          status: 'Banjir 30cm',
-          kondisi: 'Macet Tersendat',
-          waktu: '15 menit lalu',
+          id: 'evt_kkb_01',
+          nama: 'Pawai Seni & Karnaval Budaya Ganesha ITB',
+          kategori: 'Pawai Seni Tradisional Sunda',
+          tanggal: '2026-12-05',
+          waktu: '08:00 - 15:00 WIB',
+          lokasi: 'Sepanjang Jl. Ganesha & Gerbang Utama ITB, Coblong',
+          latitude: -6.8932,
+          longitude: 107.6104,
+          estimasi_pengunjung: 3500,
+          penyelenggara: 'Kelompok Budaya & Komunitas Seni Bandung',
+          deskripsi: 'Pawai pakaian adat, atraksi sisingaan, dan parade musik tradisional angklung skala besar.',
         },
         {
-          id: 'ja_rep_2',
-          lokasi: 'Jl. Supratman dekat PPI',
-          status: 'Lancar',
-          kondisi: 'Gerimis Ringan',
-          waktu: '30 menit lalu',
+          id: 'evt_kkb_02',
+          nama: 'Gelar Akbar Wayang Golek Babakan Siliwangi',
+          kategori: 'Seni Pertunjukan Rakyat',
+          tanggal: '2026-12-09',
+          waktu: '19:30 - 24:00 WIB',
+          lokasi: 'Amfiteater Hutan Kota Babakan Siliwangi, Bandung',
+          latitude: -6.8837,
+          longitude: 107.6083,
+          estimasi_pengunjung: 1800,
+          penyelenggara: 'Dinas Kebudayaan & Sanggar Seni Siliwangi',
+          deskripsi: 'Pertunjukan wayang golek semalam suntuk mengangkat lakon pewayangan Sunda di ruang terbuka.',
         },
       ],
     });
   }
 });
 
-router.get('/peer/sehatdekat', async (req, res) => {
-  const PEER_URL = process.env.PEER_SEHATDEKAT_URL || 'https://sehatdekat.stei.site/api';
-  const PEER_KEY = process.env.PEER_SEHATDEKAT_KEY || 'SIGAP-HEALTH-KEY-2026';
+// Endpoint Trip & Cek Step Rute ke Apotek Terdekat: GET /users/me/trips
+router.get('/users/me/trips', (req, res) => {
+  const stepList = [
+    {
+      step_number: 1,
+      instruksi: 'Keluar dari pintu keluar area kerumunan acara budaya.',
+      jarak_meter: 70,
+      aksi: 'STRAIGHT',
+      icon: 'walk-outline',
+      catatan: 'Waspada kerumunan pejalan kaki di pintu keluar',
+    },
+    {
+      step_number: 2,
+      instruksi: 'Jalan lurus di trotoar pejalan kaki bebas genangan air.',
+      jarak_meter: 150,
+      aksi: 'STRAIGHT',
+      icon: 'arrow-forward-outline',
+      catatan: 'Jalur bersih bebas hambatan air',
+    },
+    {
+      step_number: 3,
+      instruksi: 'Belok kanan di persimpangan jalan menuju koridor apotek.',
+      jarak_meter: 80,
+      aksi: 'TURN_RIGHT',
+      icon: 'return-down-forward-outline',
+      catatan: 'Perhatikan kendaraan keluar masuk simpang',
+    },
+    {
+      step_number: 4,
+      instruksi: 'Gunakan penyeberangan zebra cross / pelican cross dengan tombol lampu.',
+      jarak_meter: 35,
+      aksi: 'CROSS_STREET',
+      icon: 'swap-horizontal-outline',
+      catatan: 'Tunggu lampu penyeberangan hijau',
+    },
+    {
+      step_number: 5,
+      instruksi: 'Tiba di tujuan: Apotek Kimia Farma Dago berada di sebelah kanan jalan.',
+      jarak_meter: 85,
+      aksi: 'ARRIVE',
+      icon: 'flag-outline',
+      catatan: 'Apotek siaga 24 jam dengan stok obat lengkap',
+    },
+  ];
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-
-    const peerResp = await fetch(`${PEER_URL}/queues`, {
-      signal: controller.signal,
-      headers: { 'X-API-Key': PEER_KEY },
-    });
-    clearTimeout(timer);
-
-    if (!peerResp.ok) throw new Error(`Peer HTTP ${peerResp.status}`);
-    const data = await peerResp.json();
-
-    return res.json({
-      success: true,
-      status: 'Online',
-      source: 'sehatdekat.stei.site (Live Peer API)',
-      data,
-    });
-  } catch (err) {
-    // Fallback resilient
-    res.json({
-      success: true,
-      status: 'Fallback / Cache Siaga',
-      source: 'Mock Kontrak OpenAPI sehatdekat.stei.site',
-      warning: 'Layanan peer SehatDekat sedang offline/maintenance, menggunakan data sinkronisasi lokal.',
-      data: [
-        {
-          faskes: 'Apotek Kimia Farma Dago',
-          antreanResep: 3,
-          estimasiTungguMenit: 8,
-        },
-        {
-          faskes: 'Puskesmas Dago Girang',
-          antreanPoliUmum: 14,
-          estimasiTungguMenit: 35,
-        },
-        {
-          faskes: 'RS Santo Borromeus (IGD)',
-          statusIGD: 'Siaga Normal',
-          kapasitasTersedia: 6,
-        },
-      ],
-    });
-  }
+  res.json({
+    success: true,
+    trip_id: 'trip_' + Date.now(),
+    origin: 'Pawai Seni & Karnaval Budaya Ganesha ITB',
+    destination: 'Apotek Kimia Farma Dago',
+    total_steps: stepList.length,
+    total_distance_meter: 420,
+    total_duration_minutes: 5,
+    safety_score: 96,
+    steps: stepList,
+  });
 });
 
 module.exports = router;
