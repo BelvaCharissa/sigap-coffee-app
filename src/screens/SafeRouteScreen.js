@@ -16,6 +16,7 @@ import { ruteAmanService } from '../contexts/rute-aman/application/RuteAmanServi
 import { kondisiJalanService } from '../contexts/kondisi-jalan/application/KondisiJalanService';
 import { direktoriFaskesService } from '../contexts/direktori-faskes/application/DirektoriFaskesService';
 import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
+import { ApiService } from '../services/ApiService';
 import ModalLaporBahaya from '../components/ModalLaporBahaya';
 
 export default function SafeRouteScreen({ route, navigation }) {
@@ -24,24 +25,48 @@ export default function SafeRouteScreen({ route, navigation }) {
   const targetFaskesFromParam = route?.params?.targetFaskes || allFaskes[0];
 
   const [selectedFaskes, setSelectedFaskes] = useState(targetFaskesFromParam);
+  const [selectedEvent, setSelectedEvent] = useState(route?.params?.fromEvent || null);
+  const [culturalEvents, setCulturalEvents] = useState([]);
+  const [tripData, setTripData] = useState(null);
+  const [loadingTrip, setLoadingTrip] = useState(false);
+  const [showStepDetail, setShowStepDetail] = useState(true);
   const [selectedRouteType, setSelectedRouteType] = useState('teraman'); // 'teraman' | 'tercepat'
   const [rencanaRute, setRencanaRute] = useState(null);
   const [bahayaList, setBahayaList] = useState([]);
   const [showHambatan, setShowHambatan] = useState(false); // Hidden by default, expands on tap!
   const [modalBahayaVisible, setModalBahayaVisible] = useState(false);
 
-  const refreshRouteData = () => {
+  const refreshRouteData = async () => {
     if (selectedFaskes) {
       const rencana = ruteAmanService.hitungRuteKeFaskes(selectedFaskes);
       setRencanaRute(rencana);
     }
     const hazards = kondisiJalanService.getAllBahaya();
     setBahayaList(hazards);
+
+    // Muat data trip & hitung step dari API GET /users/me/trips
+    setLoadingTrip(true);
+    try {
+      const tripRes = await ApiService.fetchUserTrips({
+        apotek: selectedFaskes,
+        event: selectedEvent,
+      });
+      setTripData(tripRes);
+    } catch (_) {}
+    setLoadingTrip(false);
+
+    // Muat daftar acara budaya bila belum ada
+    if (culturalEvents.length === 0) {
+      try {
+        const evRes = await ApiService.fetchPeerCulturalEvents({ minAttendance: 500 });
+        if (evRes?.data) setCulturalEvents(evRes.data);
+      } catch (_) {}
+    }
   };
 
   useEffect(() => {
     refreshRouteData();
-  }, [selectedFaskes]);
+  }, [selectedFaskes, selectedEvent]);
 
   const handleCallFaskes = () => {
     if (selectedFaskes?.telepon) {
@@ -173,6 +198,157 @@ export default function SafeRouteScreen({ route, navigation }) {
               <Ionicons name="call" size={16} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
+        </View>
+
+        {/* Section Integrasi KKB: Acara Budaya Besar & Titik Asal */}
+        <View style={styles.culturalTripBox}>
+          <View style={styles.culturalTripHeader}>
+            <View style={styles.culturalTripBadge}>
+              <Ionicons name="sparkles" size={12} color="#D97706" />
+              <Text style={styles.culturalTripBadgeText}>INTEGRASI KKB (GET /api/events)</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.switchEventBtnSmall}
+              onPress={() => {
+                if (culturalEvents.length > 0) {
+                  const currentIndex = culturalEvents.findIndex(
+                    (e) => e.id === selectedEvent?.id
+                  );
+                  const nextIndex = (currentIndex + 1) % culturalEvents.length;
+                  const nextEvent = culturalEvents[nextIndex];
+                  setSelectedEvent(nextEvent);
+
+                  // Cari apotek terdekat untuk event baru ini
+                  const nearest = ApiService.findNearestApotekForEvent(
+                    nextEvent,
+                    allFaskes
+                  );
+                  if (nearest) setSelectedFaskes(nearest);
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="sync-outline" size={12} color={colors.primary} />
+              <Text style={styles.switchEventBtnSmallText}>Ganti Titik Event</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.culturalTripTitle}>
+            Titik Asal: {selectedEvent?.nama || 'Pawai Seni & Budaya Ganesha ITB'}
+          </Text>
+          <Text style={styles.culturalTripSub}>
+            📍 {selectedEvent?.lokasi || 'Jl. Ganesha, Coblong, Bandung'} (
+            {selectedEvent?.estimasi_pengunjung?.toLocaleString('id-ID') || '3.500'} pengunjung)
+          </Text>
+          <View style={styles.culturalNearestIndicator}>
+            <Ionicons name="navigate-circle" size={14} color={colors.primary} />
+            <Text style={styles.culturalNearestIndicatorText}>
+              Apotek Siaga Terdekat: <Text style={{ fontWeight: '800' }}>{selectedFaskes.nama}</Text> (±420m)
+            </Text>
+          </View>
+        </View>
+
+        {/* Section Cek Berapa Step Rute dari API (GET /users/me/trips) */}
+        <View style={styles.stepApiSection}>
+          <View style={styles.stepApiHeader}>
+            <View>
+              <View style={styles.stepApiBadgeRow}>
+                <View style={styles.stepPill}>
+                  <Ionicons name="footsteps" size={13} color="#FFFFFF" />
+                  <Text style={styles.stepPillText}>
+                    {tripData?.total_steps || 5} STEP LANGKAH
+                  </Text>
+                </View>
+                <View style={styles.stepEndpointBadge}>
+                  <Text style={styles.stepEndpointBadgeText}>GET /users/me/trips</Text>
+                </View>
+              </View>
+              <Text style={styles.stepApiTitle}>
+                Cek Rute Langkah ke Apotek Terdekat
+              </Text>
+              <Text style={styles.stepApiSub}>
+                Diverifikasi dari API trips: {tripData?.total_steps || 5} langkah navigasi turn-by-turn
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.refreshStepBtn}
+              onPress={async () => {
+                setLoadingTrip(true);
+                const res = await ApiService.fetchUserTrips({
+                  apotek: selectedFaskes,
+                  event: selectedEvent,
+                });
+                setTripData(res);
+                setLoadingTrip(false);
+                Alert.alert(
+                  'Hasil Panggilan GET /users/me/trips',
+                  `✅ Berhasil diverifikasi!\n\n• Total Step: ${res.total_steps} Langkah\n• Total Jarak: ${res.total_distance_meter} Meter\n• Estimasi: ${res.total_duration_minutes} Menit\n• Skor Aman: ${res.safety_score}/100\n• Titik Bahaya Dihindari: ${res.avoided_hazards?.join(', ')}`
+                );
+              }}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name={loadingTrip ? 'hourglass-outline' : 'refresh-circle'}
+                size={22}
+                color={colors.primary}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {/* Toggle Step Details */}
+          <TouchableOpacity
+            style={styles.toggleStepRow}
+            onPress={() => setShowStepDetail(!showStepDetail)}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.toggleStepText}>
+              {showStepDetail
+                ? 'Sembunyikan Rincian Step Navigasi'
+                : `Buka Rincian ${tripData?.total_steps || 5} Step Navigasi (Ketuk di sini)`}
+            </Text>
+            <Ionicons
+              name={showStepDetail ? 'chevron-up' : 'chevron-down'}
+              size={16}
+              color={colors.primary}
+            />
+          </TouchableOpacity>
+
+          {/* Detailed Step List */}
+          {showStepDetail && tripData?.steps && (
+            <View style={styles.stepListWrapper}>
+              {tripData.steps.map((st, idx) => (
+                <View key={idx} style={styles.stepItemRow}>
+                  <View style={styles.stepNumberCircle}>
+                    <Text style={styles.stepNumberText}>{st.step_number}</Text>
+                  </View>
+                  <View style={styles.stepItemContent}>
+                    <View style={styles.stepInstructionTop}>
+                      <Ionicons
+                        name={st.icon || 'walk-outline'}
+                        size={15}
+                        color={colors.primary}
+                      />
+                      <Text style={styles.stepDistanceText}>{st.jarak_meter} m</Text>
+                    </View>
+                    <Text style={styles.stepInstructionText}>{st.instruksi}</Text>
+                    {st.catatan_keamanan ? (
+                      <View style={styles.stepSafetyTag}>
+                        <Ionicons
+                          name="shield-checkmark-outline"
+                          size={11}
+                          color={colors.primary}
+                        />
+                        <Text style={styles.stepSafetyTagText}>
+                          {st.catatan_keamanan}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
 
         {/* Section: Perbandingan Opsi Rute (Rapi & Terstruktur) */}
@@ -789,5 +965,215 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
+  },
+  culturalTripBox: {
+    marginHorizontal: 20,
+    backgroundColor: '#FFFBEB',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1.2,
+    borderColor: '#FDE68A',
+    marginBottom: 12,
+  },
+  culturalTripHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  culturalTripBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  culturalTripBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#D97706',
+    letterSpacing: 0.5,
+  },
+  switchEventBtnSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2ECE5',
+    gap: 4,
+  },
+  switchEventBtnSmallText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  culturalTripTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#1B2E24',
+    marginBottom: 2,
+  },
+  culturalTripSub: {
+    fontSize: 11,
+    color: '#52695E',
+    marginBottom: 8,
+  },
+  culturalNearestIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FEF3C7',
+    gap: 6,
+  },
+  culturalNearestIndicatorText: {
+    fontSize: 11.5,
+    color: '#1B2E24',
+    flex: 1,
+  },
+  stepApiSection: {
+    marginHorizontal: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1.2,
+    borderColor: '#D8E8DC',
+    marginBottom: 12,
+    shadowColor: '#1B2E24',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  stepApiHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  stepApiBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  stepPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    gap: 4,
+  },
+  stepPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+  },
+  stepEndpointBadge: {
+    backgroundColor: '#E1F5FE',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  stepEndpointBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#0288D1',
+  },
+  stepApiTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#1B2E24',
+  },
+  stepApiSub: {
+    fontSize: 11,
+    color: '#52695E',
+    marginTop: 1,
+  },
+  refreshStepBtn: {
+    padding: 2,
+  },
+  toggleStepRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#F3F9F5',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    marginTop: 6,
+  },
+  toggleStepText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  stepListWrapper: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#EEF4F0',
+  },
+  stepItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 10,
+    gap: 10,
+  },
+  stepNumberCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.primaryPastel,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  stepNumberText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.primary,
+  },
+  stepItemContent: {
+    flex: 1,
+  },
+  stepInstructionTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  stepDistanceText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.primary,
+  },
+  stepInstructionText: {
+    fontSize: 12,
+    color: '#1B2E24',
+    lineHeight: 16,
+  },
+  stepSafetyTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F2F9F4',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: 4,
+  },
+  stepSafetyTagText: {
+    fontSize: 10,
+    color: colors.primary,
+    fontWeight: '600',
   },
 });

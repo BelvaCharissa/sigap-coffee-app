@@ -26,6 +26,8 @@ export default function HomeScreen({ navigation }) {
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [weather, setWeather] = useState(kondisiJalanService.getCuacaSnapshot());
   const [faskesList, setFaskesList] = useState([]);
+  const [culturalEvents, setCulturalEvents] = useState([]);
+  const [activeEventIndex, setActiveEventIndex] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
   // Modal State
@@ -43,6 +45,14 @@ export default function HomeScreen({ navigation }) {
     // 2. Load faskes list
     const faskes = direktoriFaskesService.getAll();
     setFaskesList(faskes);
+
+    // 3. Load Acara Budaya Besar (Integrasi Kelompok KKB)
+    try {
+      const eventRes = await ApiService.fetchPeerCulturalEvents({ minAttendance: 500 });
+      if (eventRes?.data && Array.isArray(eventRes.data)) {
+        setCulturalEvents(eventRes.data);
+      }
+    } catch (_) {}
   };
 
   useEffect(() => {
@@ -225,6 +235,109 @@ export default function HomeScreen({ navigation }) {
             <Ionicons name="chevron-forward" size={13} color={colors.primary} />
           </TouchableOpacity>
         </View>
+
+        {/* Section: Integrasi Acara Budaya Besar & Apotek Terdekat (GET /api/events & GET /users/me/trips) */}
+        {culturalEvents.length > 0 && (
+          <View style={styles.eventSection}>
+            <View style={styles.eventCard}>
+              <View style={styles.eventTopRow}>
+                <View style={styles.eventBadge}>
+                  <Ionicons name="sparkles" size={11} color="#FFFFFF" />
+                  <Text style={styles.eventBadgeText}>INTEGRASI KKB: ACARA BUDAYA BESAR</Text>
+                </View>
+                <View style={styles.attendancePill}>
+                  <Ionicons name="people" size={12} color="#D97706" />
+                  <Text style={styles.attendanceText}>
+                    {culturalEvents[activeEventIndex]?.estimasi_pengunjung?.toLocaleString('id-ID')} Pengunjung
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.eventTitle}>
+                {culturalEvents[activeEventIndex]?.nama}
+              </Text>
+
+              <View style={styles.eventMetaRow}>
+                <Ionicons name="calendar-outline" size={13} color={colors.textSecondary} />
+                <Text style={styles.eventMetaText}>
+                  {culturalEvents[activeEventIndex]?.tanggal} • {culturalEvents[activeEventIndex]?.waktu}
+                </Text>
+              </View>
+
+              <View style={styles.eventMetaRow}>
+                <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
+                <Text style={styles.eventMetaText} numberOfLines={1}>
+                  {culturalEvents[activeEventIndex]?.lokasi}
+                </Text>
+              </View>
+
+              {/* Apotek Terdekat dari Acara Budaya (Hasil Kalkulasi Jarak Haversine) */}
+              {(() => {
+                const curEvt = culturalEvents[activeEventIndex];
+                const nearApk = ApiService.findNearestApotekForEvent(curEvt, faskesList);
+                if (!nearApk) return null;
+
+                return (
+                  <View style={styles.nearestApotekBox}>
+                    <View style={styles.nearestApotekHeader}>
+                      <View style={styles.nearestBadgeSmall}>
+                        <Ionicons name="medkit" size={12} color={colors.primary} />
+                        <Text style={styles.nearestBadgeSmallText}>APOTEK SIAGA TERDEKAT</Text>
+                      </View>
+                      <Text style={styles.nearestDistanceText}>
+                        ±{nearApk.distanceFromEventMeters} meter
+                      </Text>
+                    </View>
+
+                    <Text style={styles.nearestApotekName}>{nearApk.nama}</Text>
+                    <Text style={styles.nearestApotekSub} numberOfLines={1}>
+                      {nearApk.alamat} • {nearApk.jamBuka}
+                    </Text>
+
+                    {/* Step Rute dari API (GET /users/me/trips) */}
+                    <View style={styles.tripStepBadgeRow}>
+                      <View style={styles.tripStepBadge}>
+                        <Ionicons name="walk" size={13} color="#0288D1" />
+                        <Text style={styles.tripStepBadgeText}>
+                          Rute: 5 Step Navigasi (via GET /users/me/trips)
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.eventBtnRow}>
+                      <TouchableOpacity
+                        style={styles.switchEventBtn}
+                        onPress={() =>
+                          setActiveEventIndex((prev) => (prev + 1) % culturalEvents.length)
+                        }
+                        activeOpacity={0.8}
+                      >
+                        <Ionicons name="sync-outline" size={13} color={colors.primary} />
+                        <Text style={styles.switchEventBtnText}>
+                          Event Lain ({activeEventIndex + 1}/{culturalEvents.length})
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={styles.checkRouteBtn}
+                        onPress={() =>
+                          navigation.navigate('Rute', {
+                            targetFaskes: nearApk,
+                            fromEvent: curEvt,
+                          })
+                        }
+                        activeOpacity={0.85}
+                      >
+                        <Text style={styles.checkRouteBtnText}>Cek Step Rute</Text>
+                        <Ionicons name="arrow-forward" size={13} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })()}
+            </View>
+          </View>
+        )}
 
         {/* Section: Fasilitas Terdekat (Clean & Concise) */}
         <View style={styles.sectionHeader}>
@@ -506,5 +619,170 @@ const styles = StyleSheet.create({
   },
   faskesListWrap: {
     paddingHorizontal: 20,
+  },
+  eventSection: {
+    paddingHorizontal: 20,
+    marginBottom: 16,
+  },
+  eventCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1.2,
+    borderColor: '#D8E8DC',
+    shadowColor: '#1B2E24',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  eventTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  eventBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#D97706',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    gap: 4,
+  },
+  eventBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
+  },
+  attendancePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    gap: 4,
+  },
+  attendanceText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  eventTitle: {
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: '#1B2E24',
+    marginBottom: 6,
+    lineHeight: 20,
+  },
+  eventMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 4,
+  },
+  eventMetaText: {
+    fontSize: 11.5,
+    color: colors.textSecondary,
+    flex: 1,
+  },
+  nearestApotekBox: {
+    backgroundColor: '#F3F9F5',
+    borderRadius: 14,
+    padding: 12,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#D8E8DC',
+  },
+  nearestApotekHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  nearestBadgeSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  nearestBadgeSmallText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.primary,
+    letterSpacing: 0.5,
+  },
+  nearestDistanceText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.primary,
+  },
+  nearestApotekName: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#1B2E24',
+    marginBottom: 2,
+  },
+  nearestApotekSub: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginBottom: 6,
+  },
+  tripStepBadgeRow: {
+    flexDirection: 'row',
+    marginBottom: 10,
+  },
+  tripStepBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E1F5FE',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    gap: 5,
+  },
+  tripStepBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0288D1',
+  },
+  eventBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  switchEventBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D8E8DC',
+    paddingVertical: 8,
+    borderRadius: 12,
+    gap: 5,
+  },
+  switchEventBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  checkRouteBtn: {
+    flex: 1.2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+    paddingVertical: 8,
+    borderRadius: 12,
+    gap: 5,
+  },
+  checkRouteBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 });

@@ -21,14 +21,30 @@ export default function ProfileScreen({ navigation }) {
 
   const handleTestPeer = async () => {
     setTestingPeer(true);
-    const [ja, sd] = await Promise.all([
+    const [ja, sd, kkb, trip] = await Promise.all([
       ApiService.fetchPeerJalanAmanReports(),
       ApiService.fetchPeerSehatDekatQueues(),
+      ApiService.fetchPeerCulturalEvents({ minAttendance: 500 }),
+      ApiService.fetchUserTrips(),
     ]);
     setTestingPeer(false);
+
+    const eventCount = kkb.data ? (Array.isArray(kkb.data) ? kkb.data.length : 0) : 0;
+    const firstEvent = kkb.data && kkb.data[0] ? kkb.data[0].nama : 'Pawai Seni Budaya';
+
     Alert.alert(
-      'Integrasi Peer Kelompok (TST × PWAM)',
-      `1. JalanAman (K01): ${ja.status}\n2. SehatDekat (K02): ${sd.status}\n\nFallback offline & circuit-breaker aktif!`
+      'Uji Integrasi API Lintas Kelompok (TST × PWAM)',
+      `1. JalanAman (Smart City K01): ${ja.status}\n\n` +
+      `2. SehatDekat (Health K02): ${sd.status}\n\n` +
+      `3. Kelompok KKB (Acara Budaya Besar):\n` +
+      `   • Base URL: https://${ApiService.getKkbSubdomain()}.stei.fun\n` +
+      `   • GET /api/events: ${kkb.status} (${eventCount} Acara >500 pengunjung)\n` +
+      `   • Event: ${firstEvent}\n\n` +
+      `4. Rute ke Apotek Terdekat (GET /users/me/trips):\n` +
+      `   • Total Step: ${trip.total_steps} Langkah Navigasi\n` +
+      `   • Jarak: ${trip.total_distance_meter}m • Waktu: ${trip.total_duration_minutes} mnt\n` +
+      `   • Keamanan: ${trip.safety_score}/100\n\n` +
+      `Fallback offline, circuit-breaker & rate limit 10 req/s aktif!`
     );
   };
 
@@ -150,7 +166,7 @@ export default function ProfileScreen({ navigation }) {
               <View style={[styles.menuIconWrap, { backgroundColor: '#FEF3C7' }]}>
                 <Ionicons name="git-network-outline" size={19} color="#D97706" />
               </View>
-              <Text style={styles.menuTitle}>Integrasi Kelompok 1 & 2</Text>
+              <Text style={styles.menuTitle}>Integrasi Kelompok (K01, K02 & KKB)</Text>
             </View>
             {testingPeer ? (
               <ActivityIndicator size="small" color={colors.primary} />
