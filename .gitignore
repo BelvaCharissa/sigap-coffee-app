@@ -50,3 +50,4 @@ yarn-error.*
 
 # template env (tanpa rahasia) tetap ikut repo
 !.env.example
+ssl/

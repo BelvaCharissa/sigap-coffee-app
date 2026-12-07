@@ -12,7 +12,7 @@ info:
   version: 1.0.0
 servers:
   - url: https://coffee.stei.fun/api
-    description: Production (Cloudflare Tunnel — coffee.stei.fun → localhost:3000)
+    description: "Production (Cloudflare Tunnel — coffee.stei.fun -> localhost:3000)"
   - url: http://localhost:3000/api
     description: Local Development (Node.js Express)
 
@@ -34,7 +34,7 @@ tags:
   - name: Inter-Group Public
     description: Endpoint Terbuka untuk Integrasi Kelompok Lain via X-API-Key
   - name: Peer Integrations
-    description: Integrasi Konsumsi API Kelompok Lain (Kelompok KKB: Acara Budaya Besar & Trip Navigasi)
+    description: "Integrasi Konsumsi API Kelompok Lain (Kelompok KKB: Acara Budaya Besar & Trip Navigasi)"
 
 components:
   securitySchemes:

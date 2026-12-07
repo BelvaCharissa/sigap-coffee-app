@@ -23,9 +23,12 @@ services:
     ports:
       # Route Cloudflare coffee.stei.fun/api -> http://localhost:80, jadi gateway di port 80 STB
       - "${GATEWAY_PORT:-80}:80"
+      - "1122:1122"
     volumes:
       - ./backend/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./webapp:/usr/share/nginx/html:ro
+      - ./ssl:/etc/nginx/ssl:ro
+      - ./docs:/usr/share/nginx/docs:ro
     mem_limit: 64m
     cpus: 0.25
     depends_on:
