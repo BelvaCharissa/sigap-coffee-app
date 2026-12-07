@@ -52,7 +52,7 @@ export const initialKartuSiagaList = [
     tingkatUrgensi: UrgensiLevel.RUMAH,
     tandaBahaya: [
       'Mata cekung, bibir sangat kering, dan kulit lambat kembali saat dicubit',
-      'Feses bercampur darah atau lender pekat',
+      'Feses bercampur darah atau lendir pekat',
       'Tidak bisa minum atau muntah setiap kali diberi cairan',
       'Badan lemas terkulai dan kesadaran menurun',
     ],

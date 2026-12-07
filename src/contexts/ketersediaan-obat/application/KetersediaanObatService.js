@@ -90,6 +90,13 @@ class KetersediaanObatService {
     ];
   }
 
+  getLaporanByUser(userId) {
+    return [...this.stokMap.values()]
+      .flatMap((e) => e.laporan.map((l) => ({ ...l, faskesId: e.faskesId, obatId: e.obatId })))
+      .filter((l) => l.userId === userId)
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  }
+
   getAllStokForFaskes(faskesId) {
     return this.katalog.map(obat => {
       const stokInfo = this.getStokFaskes(faskesId, obat.id);

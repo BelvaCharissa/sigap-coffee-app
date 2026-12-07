@@ -1,320 +1,180 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Alert,
-  StatusBar,
-  ActivityIndicator,
-  Linking,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import colors from '../theme/colors';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Linking } from 'react-native';
+import Icon from '../components/Icon';
+import { LinearGradient } from 'expo-linear-gradient';
+import colors, { gradients } from '../theme/colors';
+import { space, radius, font } from '../theme/layout';
 import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
+import { pesananService } from '../contexts/ketersediaan-obat/application/PesananService';
+import { ketersediaanObatService } from '../contexts/ketersediaan-obat/application/KetersediaanObatService';
+import { direktoriFaskesService } from '../contexts/direktori-faskes/application/DirektoriFaskesService';
 import { ApiService } from '../services/ApiService';
+import { Screen, Header, Card, Button, Tag } from '../components/ui';
+import { dialog } from '../components/Dialog';
+
+const PERAN = { Warga: 'Warga', Mitra: 'Apoteker', Admin: 'Admin' };
 
 export default function ProfileScreen({ navigation }) {
-  const { currentUser, switchRole, logout } = useAuth();
-  const [testingPeer, setTestingPeer] = useState(false);
+  const { currentUser, switchRole, logout, semuaKlaim, setujuiKlaim, tolakKlaim } = useAuth();
+  const [busy, setBusy] = useState(null);
+  const pesanan = pesananService.getPesananByPembeli(currentUser?.id).length;
+  const inisial = (currentUser?.nama || '?').split(' ').map((n) => n[0]).slice(0, 2).join('');
 
-  const handleTestPeer = async () => {
-    setTestingPeer(true);
-    const [kkb, trip] = await Promise.all([
-      ApiService.fetchPeerCulturalEvents({ minAttendance: 500 }),
-      ApiService.fetchUserTrips(),
-    ]);
-    setTestingPeer(false);
-
-    const eventCount = kkb.data ? (Array.isArray(kkb.data) ? kkb.data.length : 0) : 0;
-    const firstEvent = kkb.data && kkb.data[0] ? kkb.data[0].nama : 'Pawai Seni & Budaya Ganesha ITB';
-
-    Alert.alert(
-      'Uji Integrasi API Kelompok (KKB & Trip Navigasi)',
-      `1. Kelompok KKB (Acara Budaya Besar):\n` +
-      `   • Base URL: https://${ApiService.getKkbSubdomain()}.stei.fun\n` +
-      `   • GET /api/events: ${kkb.status} (${eventCount} Acara >500 orang)\n` +
-      `   • Acara Terdekat: ${firstEvent}\n\n` +
-      `2. Rute Navigasi ke Apotek (GET /users/me/trips):\n` +
-      `   • Total Step: ${trip.total_steps} Langkah Turn-by-Turn\n` +
-      `   • Jarak: ${trip.total_distance_meter}m • Waktu: ${trip.total_duration_minutes} mnt\n` +
-      `   • Keamanan: ${trip.safety_score}/100\n\n` +
-      `Fallback offline, circuit-breaker & rate limit 10 req/s aktif!`
-    );
+  const run = (key, task) => async () => {
+    setBusy(key);
+    await task();
+    setBusy(null);
   };
 
-  const handleCheckSTB = async () => {
+  const cekServer = run('server', async () => {
     const res = await ApiService.checkHealth();
-    Alert.alert(
-      res.isLive ? 'Server STB Online!' : 'Mode Siaga Mandiri',
-      `URL: ${ApiService.getBaseUrl()}\nStatus: ${res.isLive ? 'HTTP 200 OK (JWT Aktif)' : 'Offline Cache Aktif'}`
+    dialog.show(
+      res.isLive ? 'Server tersambung' : 'Server tidak tersambung',
+      `${ApiService.getBaseUrl()}\n${res.isLive ? 'Semua baik.' : 'Aplikasi sedang memakai data di HP.'}`
+    );
+  });
+
+  const cekIntegrasi = run('peer', async () => {
+    const kkb = await ApiService.fetchPeerCulturalEvents({ minAttendance: 500 });
+    const trip = await ApiService.fetchUserTrips();
+    const data = trip.data || trip;
+    const live = kkb.status === 'Online';
+    dialog.show(
+      live ? 'Data acara tersambung' : 'Data acara belum tersambung',
+      `${ApiService.getKkbSubdomain()}.stei.fun\n${kkb.data?.length || 0} acara ditampilkan${live ? '.' : ' (data contoh).'}\n\nPanduan jalan: ${data.total_steps} langkah, ${data.total_distance_meter} m, ${data.total_duration_minutes} menit.`
+    );
+  });
+
+  const riwayat = () => {
+    const list = ketersediaanObatService.getLaporanByUser(currentUser?.id).slice(0, 5);
+    dialog.show(
+      'Riwayat laporan stok',
+      list.length
+        ? list
+            .map((l) => `${ketersediaanObatService.getObatById(l.obatId)?.nama}: ${l.status}\n${direktoriFaskesService.getById(l.faskesId)?.nama}`)
+            .join('\n\n')
+        : 'Kamu belum pernah melapor.'
     );
   };
 
-  const handleOpenSwagger = () => {
-    const swaggerUrl = `${ApiService.getBaseUrl().replace('/api', '')}/docs`;
-    Alert.alert(
-      'Dokumentasi OpenAPI / Swagger',
-      `Spesifikasi Kontrak Resmi SIGAP:\n• Standar: OpenAPI 3.0.3 (openapi.yaml)\n• Endpoint Swagger UI: ${swaggerUrl}\n• Keamanan: Bearer JWT & X-API-Key\n• Endpoints: 15+ jalur faskes, stok, rute aman, kartu siaga & trip step.\n\nBuka tampilan interaktif Swagger UI di peramban web?`,
-      [
-        { text: 'Tutup', style: 'cancel' },
-        {
-          text: 'Buka Swagger UI',
-          onPress: () => {
-            Linking.openURL(swaggerUrl).catch(() => {
-              Alert.alert('Info', `URL Swagger: ${swaggerUrl}`);
-            });
-          },
-        },
-      ]
-    );
+  const berikutnya = { Warga: 'mitra', Mitra: 'admin', Admin: 'warga' }[currentUser?.role] || 'mitra';
+
+  const setujui = (k) => {
+    setujuiKlaim(k.id);
+    const faskes = direktoriFaskesService.getById(k.faskesId);
+    if (faskes) faskes.isClaimed = true;
   };
 
-  const handleLogout = () => {
-    Alert.alert('Keluar Akun', 'Apakah Anda yakin ingin keluar dari akun ini?', [
+  const keluar = () =>
+    dialog.show('Mau keluar?', 'Kamu bisa masuk lagi kapan saja.', [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Keluar',
         style: 'destructive',
         onPress: () => {
           logout();
-          navigation.reset({
-            index: 0,
-            routes: [{ name: 'Landing' }],
-          });
+          navigation.getParent()?.reset({ index: 0, routes: [{ name: 'Landing' }] });
         },
       },
     ]);
-  };
-
-  const handleSwitchRoleModal = () => {
-    const newRole = currentUser.role === 'Warga' ? 'Mitra' : 'Warga';
-    switchRole(newRole.toLowerCase());
-    Alert.alert('Peran Berubah', `Peran Anda sekarang: ${newRole}`);
-  };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={{ paddingBottom: 110 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Profile Hero Card (Exact match with screenshot) */}
-        <View style={styles.heroCard}>
-          <View style={styles.avatarCircleBig}>
-            <Text style={styles.avatarInitials}>
-              {currentUser?.nama
-                ? currentUser.nama.split(' ').map(n => n[0]).slice(0, 2).join('')
-                : 'IR'}
-            </Text>
-          </View>
-          <View style={styles.heroInfo}>
-            <Text style={styles.heroName}>{currentUser?.nama || 'Indah Ramadhani'}</Text>
-            <Text style={styles.heroEmail}>
-              {currentUser?.email || 'indah@sigap.id'} • NIM {currentUser?.nim || '18224037'}
-            </Text>
-            <View style={styles.verifiedBadge}>
-              <Text style={styles.verifiedText}>
-                {currentUser?.role === 'Mitra' ? 'Mitra Faskes Terverifikasi' : 'Warga Siaga Terverifikasi'}
-              </Text>
-            </View>
+    <Screen>
+      <Header title="Akun saya" onBack={() => navigation.navigate('Beranda')} />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          <View style={styles.avatar}><Text style={styles.initial}>{inisial}</Text></View>
+          <View style={{ flex: 1, gap: space.xs }}>
+            <Text style={styles.name}>{currentUser?.nama}</Text>
+            <Text style={font.caption}>{currentUser?.email}</Text>
+            {currentUser?.nim ? <Text style={font.caption}>NIM {currentUser.nim}</Text> : null}
+            <Tag label={PERAN[currentUser?.role] || 'Warga'} />
           </View>
         </View>
 
-        {/* Clean Menu List (Matches screenshot) */}
-        <View style={styles.menuContainer}>
-          {/* Menu 1: Kelola Profil Akun */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={handleSwitchRoleModal}
-            activeOpacity={0.7}
-          >
-            <View style={styles.menuLeft}>
-              <View style={[styles.menuIconWrap, { backgroundColor: '#E8F5E9' }]}>
-                <Ionicons name="person-circle-outline" size={19} color="#2E7D32" />
-              </View>
-              <Text style={styles.menuTitle}>Kelola Profil Akun (Ganti Role)</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={17} color="#889C91" />
-          </TouchableOpacity>
-
-          {/* Menu 2: Riwayat Laporan Stok */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={() => Alert.alert('Riwayat Laporan', 'Semua riwayat laporan stok Anda telah terverifikasi secara realtime.')}
-            activeOpacity={0.7}
-          >
-            <View style={styles.menuLeft}>
-              <View style={[styles.menuIconWrap, { backgroundColor: '#E1F5FE' }]}>
-                <Ionicons name="time-outline" size={19} color="#0288D1" />
-              </View>
-              <Text style={styles.menuTitle}>Riwayat Laporan Stok</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={17} color="#889C91" />
-          </TouchableOpacity>
-
-          {/* Menu 3: Server STB & Cloudflare */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={handleCheckSTB}
-            activeOpacity={0.7}
-          >
-            <View style={styles.menuLeft}>
-              <View style={[styles.menuIconWrap, { backgroundColor: '#F3E8FF' }]}>
-                <Ionicons name="server-outline" size={19} color="#7E22CE" />
-              </View>
-              <Text style={styles.menuTitle}>Server STB & Cloudflare</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={17} color="#889C91" />
-          </TouchableOpacity>
-
-          {/* Menu 4: Uji Integrasi Peer Kelompok */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={handleTestPeer}
-            activeOpacity={0.7}
-          >
-            <View style={styles.menuLeft}>
-              <View style={[styles.menuIconWrap, { backgroundColor: '#FEF3C7' }]}>
-                <Ionicons name="git-network-outline" size={19} color="#D97706" />
-              </View>
-              <Text style={styles.menuTitle}>Integrasi Kelompok (KKB & Trip Navigasi)</Text>
-            </View>
-            {testingPeer ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : (
-              <Ionicons name="chevron-forward" size={17} color="#889C91" />
-            )}
-          </TouchableOpacity>
-
-          {/* Menu 5: Dokumentasi Swagger / OpenAPI */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={handleOpenSwagger}
-            activeOpacity={0.7}
-          >
-            <View style={styles.menuLeft}>
-              <View style={[styles.menuIconWrap, { backgroundColor: '#DCFCE7' }]}>
-                <Ionicons name="document-text-outline" size={19} color="#15803D" />
-              </View>
-              <Text style={styles.menuTitle}>Dokumentasi Swagger API (/docs)</Text>
-            </View>
-            <Ionicons name="open-outline" size={17} color="#889C91" />
-          </TouchableOpacity>
-
-          {/* Menu 6: Keluar / Ganti Akun */}
-          <TouchableOpacity
-            style={[styles.menuItem, { borderBottomWidth: 0 }]}
-            onPress={handleLogout}
-            activeOpacity={0.7}
-          >
-            <View style={styles.menuLeft}>
-              <View style={[styles.menuIconWrap, { backgroundColor: '#FFEBEE' }]}>
-                <Ionicons name="log-out-outline" size={19} color="#C62828" />
-              </View>
-              <Text style={[styles.menuTitle, { color: '#C62828' }]}>Keluar / Ganti Akun</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={17} color="#C62828" />
-          </TouchableOpacity>
+        <View style={styles.stats}>
+          <Stat tint={gradients.amber} icon="star-outline" label="Skor kepercayaan" value={currentUser?.reputasi ?? 50} />
+          <Stat tint={gradients.blue} icon="bag-handle-outline" label="Pesanan obat" value={pesanan} />
         </View>
+
+        <Card style={styles.menu}>
+          <Menu
+            icon="swap-horizontal-outline"
+            title={`Ganti peran ke ${{ warga: 'warga', mitra: 'apoteker', admin: 'admin' }[berikutnya]}`}
+            onPress={() => switchRole(berikutnya)}
+          />
+          <Menu icon="time-outline" title="Riwayat laporan stok" onPress={riwayat} />
+          <Menu icon="medkit-outline" title="Cari obat" onPress={() => navigation.navigate('Faskes')} />
+          <Menu icon="book-outline" title="Panduan sakit" onPress={() => navigation.navigate('Edukasi')} last />
+        </Card>
+
+        {currentUser?.role === 'Admin' ? (
+          <>
+            <Text style={font.label}>Klaim apotek</Text>
+            {semuaKlaim.map((k) => (
+              <Card key={k.id} style={{ gap: space.sm }}>
+                <Text style={styles.menuText}>{k.namaFaskes}</Text>
+                <Text style={font.caption}>{k.pemohonNama} · {k.tanggal}</Text>
+                <Tag label={k.status} tone={k.status === 'Disetujui' ? 'green' : k.status === 'Ditolak' ? 'red' : 'amber'} />
+                {k.status.startsWith('Menunggu') ? (
+                  <View style={styles.stats}>
+                    <Button title="Tolak" variant="outline" size="sm" onPress={() => tolakKlaim(k.id)} style={{ flex: 1 }} />
+                    <Button title="Setujui" size="sm" onPress={() => setujui(k)} style={{ flex: 1 }} />
+                  </View>
+                ) : null}
+              </Card>
+            ))}
+          </>
+        ) : null}
+
+        <Text style={font.label}>Untuk penguji</Text>
+        <Card style={styles.menu}>
+          <Menu icon="server-outline" title="Cek sambungan server" onPress={cekServer} loading={busy === 'server'} />
+          <Menu icon="git-network-outline" title="Cek data kelompok lain" onPress={cekIntegrasi} loading={busy === 'peer'} />
+          <Menu icon="document-text-outline" title="Buka dokumentasi API" onPress={() => Linking.openURL(`${ApiService.getBaseUrl()}/docs`)} last />
+        </Card>
+
+        <Button title="Keluar" variant="outline" onPress={keluar} />
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
+  );
+}
+
+function Stat({ tint, icon, label, value }) {
+  return (
+    <LinearGradient colors={tint} style={styles.stat}>
+      <View style={styles.statTop}>
+        <Icon name={icon} size={16} color={colors.primary} />
+        <Text style={styles.statLabel}>{label}</Text>
+      </View>
+      <Text style={styles.statValue}>{value}</Text>
+    </LinearGradient>
+  );
+}
+
+function Menu({ icon, title, onPress, loading, last }) {
+  return (
+    <TouchableOpacity style={[styles.menuItem, !last && styles.menuLine]} onPress={onPress}>
+      <Icon name={icon} size={20} color={colors.primary} />
+      <Text style={styles.menuText}>{title}</Text>
+      {loading ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="chevron-forward" size={18} color={colors.textTertiary} />}
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  heroCard: {
-    margin: 20,
-    backgroundColor: '#2D6A4F',
-    borderRadius: 22,
-    padding: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  avatarCircleBig: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitials: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#2D6A4F',
-  },
-  heroInfo: {
-    flex: 1,
-  },
-  heroName: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  heroEmail: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.85)',
-    marginTop: 2,
-  },
-  verifiedBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    marginTop: 6,
-  },
-  verifiedText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  menuContainer: {
-    marginHorizontal: 20,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2ECE5',
-    borderRadius: 20,
-    overflow: 'hidden',
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F2F9F4',
-  },
-  menuLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  menuIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menuTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1B2E24',
-  },
+  content: { paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.xl, gap: space.lg },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  avatar: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.primaryPastel, alignItems: 'center', justifyContent: 'center' },
+  initial: { fontSize: 24, fontWeight: '800', color: colors.primaryDark },
+  name: { fontSize: 18, fontWeight: '800', color: colors.text },
+  stats: { flexDirection: 'row', gap: space.md },
+  stat: { flex: 1, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
+  statTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statLabel: { flex: 1, fontSize: 12, fontWeight: '600', color: colors.primaryDark },
+  statValue: { fontSize: 28, fontWeight: '800', color: colors.primary },
+  menu: { paddingVertical: space.xs },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52 },
+  menuLine: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  menuText: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.text },
 });

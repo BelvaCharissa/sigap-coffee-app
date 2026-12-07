@@ -6,7 +6,7 @@ import ApiService from '../../../services/ApiService';
 const defaultUsers = {
   warga: {
     id: 'user_warga_demo',
-    nama: 'Belva Charissa (Warga)',
+    nama: 'Belva Charissa',
     nim: '18224051',
     email: 'belva.warga@stei.itb.ac.id',
     role: Peran.WARGA,
@@ -17,7 +17,7 @@ const defaultUsers = {
   },
   mitra: {
     id: 'user_mitra_demo',
-    nama: 'Apoteker Indah Ramadhani, S.Farm',
+    nama: 'Indah Ramadhani',
     nim: '18224037',
     email: 'indah.mitra@kimiafarma.co.id',
     role: Peran.MITRA,

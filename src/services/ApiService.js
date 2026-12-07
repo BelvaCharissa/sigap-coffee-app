@@ -14,14 +14,16 @@
  * 7. Base URL dinamis (Cloudflare Tunnel, Local Laptop IP, atau STB Gateway)
  */
 
-import { INITIAL_FASKES, INITIAL_OBAT, INITIAL_KARTU_SIAGA } from '../contexts/direktori-faskes/infrastructure/initialFaskesData';
+import { initialFaskesList as INITIAL_FASKES } from '../contexts/direktori-faskes/infrastructure/initialFaskesData';
+import { initialKatalogObat as INITIAL_OBAT } from '../contexts/ketersediaan-obat/infrastructure/initialObatData';
+import { initialKartuSiagaList as INITIAL_KARTU_SIAGA } from '../contexts/panduan-siaga/infrastructure/initialKartuData';
 
 const DEFAULT_TIMEOUT_MS = 5000;
 
 // Hostname terdaftar sesuai aturan kelas K01/K02
 // coffee.stei.fun = Cloudflare Tunnel ke localhost:3000 (backend Express SIGAP)
-let activeBaseUrl = 'https://coffee.stei.fun/api';
-let activeKkbSubdomain = 'budaya'; // Default subdomain KKB (bisa diubah saat subdomain resmi aktif)
+let activeBaseUrl = process.env.EXPO_PUBLIC_API_URL || 'https://coffee.stei.fun/api';
+let activeKkbSubdomain = process.env.EXPO_PUBLIC_KKB_SUBDOMAIN || 'budaya'; // Default subdomain KKB (bisa diubah saat subdomain resmi aktif)
 let authToken = null;
 let currentActiveUser = null;
 
@@ -55,6 +57,8 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_M
     throw error;
   }
 }
+
+const dalamHari = (n) => new Date(Date.now() + n * 86400000).toISOString().split('T')[0];
 
 export class ApiService {
   // ====================================================
@@ -133,8 +137,10 @@ export class ApiService {
         body: JSON.stringify({ email, password }),
       }, 4000);
 
+      if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
-      if (!res.ok) throw new Error(json.message || 'Login gagal, periksa email dan kata sandi.');
+      // Server menjawab dan menolak: tampilkan penolakannya, jangan diloloskan.
+      if (!res.ok) return { success: false, message: json.message || 'Email atau kata sandi belum cocok.' };
 
       if (json.token) {
         this.setAuthToken(json.token);
@@ -155,7 +161,7 @@ export class ApiService {
       const isMitra = email.toLowerCase().includes('mitra') || email.toLowerCase().includes('faskes');
       const fallbackUser = {
         id: isMitra ? 'usr_mitra_demo' : 'usr_warga_demo',
-        nama: isMitra ? 'Belva Charissa (Mitra Faskes)' : 'Indah Ramadhani (Warga)',
+        nama: isMitra ? 'Belva Charissa' : 'Indah Ramadhani',
         email: email || (isMitra ? 'mitra@sigap.id' : 'warga@sigap.id'),
         role: isMitra ? 'Mitra' : 'Warga',
         nim: isMitra ? '18224051' : '18224037',
@@ -182,8 +188,9 @@ export class ApiService {
         body: JSON.stringify(userData),
       }, 4000);
 
+      if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
-      if (!res.ok) throw new Error(json.message || 'Registrasi gagal.');
+      if (!res.ok) return { success: false, message: json.message || 'Pendaftaran belum berhasil.' };
 
       if (json.token) this.setAuthToken(json.token);
       if (json.user) this.setActiveUser(json.user);
@@ -513,11 +520,11 @@ export class ApiService {
     } catch (err) {
       let list = [...INITIAL_KARTU_SIAGA];
       if (urgensi && urgensi !== 'Semua') {
-        list = list.filter(k => k.urgensi === urgensi);
+        list = list.filter(k => k.tingkatUrgensi === urgensi);
       }
       if (query) {
         const q = query.toLowerCase();
-        list = list.filter(k => k.judul.toLowerCase().includes(q) || k.keluhanTerkait?.some(c => c.toLowerCase().includes(q)));
+        list = list.filter(k => k.judul.toLowerCase().includes(q) || k.keluhanPemicu?.some(c => c.toLowerCase().includes(q)));
       }
       return { success: true, isFallback: true, data: list };
     }
@@ -597,7 +604,7 @@ export class ApiService {
             id: 'evt_kkb_01',
             nama: 'Pawai Seni & Karnaval Budaya Ganesha ITB',
             kategori: 'Pawai Seni Tradisional Sunda',
-            tanggal: '2026-12-05',
+            tanggal: dalamHari(2),
             waktu: '08:00 - 15:00 WIB',
             lokasi: 'Sepanjang Jl. Ganesha & Gerbang Utama ITB, Coblong',
             latitude: -6.8932,
@@ -611,7 +618,7 @@ export class ApiService {
             id: 'evt_kkb_02',
             nama: 'Gelar Akbar Wayang Golek Babakan Siliwangi',
             kategori: 'Seni Pertunjukan Rakyat',
-            tanggal: '2026-12-09',
+            tanggal: dalamHari(5),
             waktu: '19:30 - 24:00 WIB',
             lokasi: 'Amfiteater Hutan Kota Babakan Siliwangi, Bandung',
             latitude: -6.8837,
@@ -625,7 +632,7 @@ export class ApiService {
             id: 'evt_kkb_03',
             nama: 'Festival Angklung & Tari Kolosal Dago Kreatif',
             kategori: 'Festival Musik & Tari Tradisional',
-            tanggal: '2026-12-12',
+            tanggal: dalamHari(8),
             waktu: '09:00 - 17:00 WIB',
             lokasi: 'Taman Budaya Cikapayang Dago, Bandung',
             latitude: -6.8996,
@@ -639,7 +646,7 @@ export class ApiService {
             id: 'evt_kkb_04',
             nama: 'Kirab Agung Pusaka Nusantara Gedung Sate',
             kategori: 'Pameran & Kirab Pusaka Daerah',
-            tanggal: '2026-12-14',
+            tanggal: dalamHari(11),
             waktu: '07:30 - 16:00 WIB',
             lokasi: 'Pelataran Gedung Sate & Lapangan Gasibu, Bandung',
             latitude: -6.9025,

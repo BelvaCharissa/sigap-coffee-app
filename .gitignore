@@ -3,6 +3,9 @@
 # dependencies
 node_modules/
 
+# aset hasil build web ikut disimpan (dilayani gateway di STB)
+!webapp/**/node_modules/
+
 # Expo
 .expo/
 dist/

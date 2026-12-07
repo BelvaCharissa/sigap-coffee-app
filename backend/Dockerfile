@@ -10,7 +10,6 @@ RUN npm ci --only=production || npm install --omit=dev
 
 # Copy application code
 COPY src/ ./src/
-COPY data/ ./data/ 2>/dev/null || true
 
 # Environmental configuration
 ENV NODE_ENV=production

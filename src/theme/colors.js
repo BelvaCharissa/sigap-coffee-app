@@ -1,53 +1,46 @@
-// Theme colors strictly adhering to Health Green + Clean White + Gradient Green-White + Red for Critical Alerts only
+// Palet SIGAP: hijau sebagai warna utama, ditemani aksen supaya tidak datar.
+// Merah hanya untuk hal gawat (banjir, stok habis, IGD).
 export const colors = {
-  primary: '#2D6A4F',        // Deep forest green for main actions and title text
-  primaryLight: '#40916C',   // Lush foliage green
-  primaryMuted: '#52B788',   // Soft mint green
-  primaryPastel: '#D8F3DC',  // Pastel mint pill/card background
-  primarySubtle: '#F2F9F4',  // Subtle green tint for screens
+  primary: '#1F8A5F',
+  primaryDark: '#145C43',
+  primaryMuted: '#58B88C',
+  primaryPastel: '#DBF3E8',
+  primarySubtle: '#F1F9F6',
 
-  secondary: '#74C69D',
-  secondaryLight: '#B7E4C7',
+  background: '#FFFFFF',
+  card: '#FFFFFF',
+  border: '#E3EEE9',
 
-  background: '#FFFFFF',     // Clean white screen background
-  backgroundSubtle: '#F7FAF7',
-  card: '#FFFFFF',           // Card surface
-  cardBorder: '#E2ECE5',     // Soft border for cards
-
-  text: '#1B2E24',           // High contrast readable dark green-slate
-  textSecondary: '#52695E',  // Muted body text
-  textTertiary: '#889C91',   // Subtext & caption
+  text: '#152E26',
+  textSecondary: '#4F665D',
+  textTertiary: '#768B83',
   textLight: '#FFFFFF',
 
-  // Merah KHUSUS untuk Highlight Hal Penting (Peringatan Banjir, Stok Habis, IGD 24 Jam)
-  highlightRed: '#DC2626',
-  highlightRedBg: '#FEF2F2',
-  highlightRedBorder: '#FCA5A5',
+  danger: '#C93434',
+  dangerBg: '#FDF0F0',
+  dangerBorder: '#F2C4C4',
 
-  // Status & Urgency Badges
-  stockAda: '#2E7D32',       // Green
-  stockAdaBg: '#E8F5E9',
-  stockHabis: '#DC2626',     // Red highlight
-  stockHabisBg: '#FEF2F2',
-  stockTidakYakin: '#2D6A4F',
+  warning: '#93610A',
+  warningBg: '#FDF5E4',
 
-  // Urgensi Kartu Siaga
-  urgensiRumah: '#2E7D32',
-  urgensiRumahBg: '#E8F5E9',
-  urgensiPuskesmas: '#2D6A4F',
-  urgensiPuskesmasBg: '#F2F9F4',
-  urgensiIGD: '#DC2626',     // Red highlight
-  urgensiIGDBg: '#FEF2F2',
+  shadow: '#12372A',
+};
 
-  // Smart City Bahaya Jalan
-  hazardBanjir: '#DC2626',   // Red highlight for active flood
-  hazardBanjirBg: '#FEF2F2',
-  hazardAman: '#2D6A4F',
-  hazardAmanBg: '#E8F5E9',
-
-  border: '#E2ECE5',
-  divider: '#F2F9F4',
-  shadow: '#1B2E24',
+// Semua gradasi dikumpulkan di sini (dipakai bersama LinearGradient).
+export const gradients = {
+  brand: ['#2BA876', '#157A6E'],          // tombol & pilihan aktif
+  hero: ['#0F5A4A', '#1F8A5F', '#5CC29A'], // layar pembuka
+  header: ['#2E9E6B', '#6DC08C'],         // header halaman
+  teal: ['#2BB3A3', '#157A8C'],
+  gold: ['#FFC453', '#F08C3A'],
+  violet: ['#9A8CEB', '#6757C4'],
+  event: ['#1C7C6C', '#2A6F97'],
+  sky: ['#E3F3FC', '#EAF8F1'],
+  mint: ['#E2F7EC', '#F6FDF9'],
+  blue: ['#E2F1FB', '#F6FBFE'],
+  amber: ['#FFF1D6', '#FFFAF0'],
+  lilac: ['#EEEBFC', '#FAF9FF'],
+  coral: ['#FDE7E4', '#FFF7F6'],
 };
 
 export default colors;
