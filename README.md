@@ -184,7 +184,7 @@ Sesuai aturan keamanan STB (agar perangkat tidak hang):
    ```
 5. Uji health check lokal:
    ```bash
-   curl http://localhost:8080/api/health
+   curl http://localhost/api/health
    ```
 
 ### 3. Setup Cloudflare Tunnel di one.dash.cloudflare.com

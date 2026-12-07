@@ -13,6 +13,7 @@ import { namaDepan, tanggal, jarak } from '../shared/format';
 import Scene from '../components/Scene';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen, IconButton, Card, SectionTitle, SearchBar } from '../components/ui';
+import { dialog } from '../components/Dialog';
 
 const GEDUNG = { Apotek: 'apotek', Klinik: 'klinik', Puskesmas: 'puskesmas', 'Rumah Sakit': 'rs' };
 
@@ -29,6 +30,8 @@ export default function HomeScreen({ navigation }) {
   const [weather, setWeather] = useState(kondisiJalanService.getCuacaSnapshot());
   const [events, setEvents] = useState([]);
   const [eventsLive, setEventsLive] = useState(false);
+  const [trails, setTrails] = useState([]);
+  const [trailsLive, setTrailsLive] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -49,7 +52,16 @@ export default function HomeScreen({ navigation }) {
     const res = await ApiService.fetchPeerCulturalEvents({ minAttendance: 500 });
     setEvents(Array.isArray(res?.data) ? res.data : []);
     setEventsLive(res?.status === 'Online');
+    const rute = await ApiService.fetchPeerMatcha();
+    setTrails(Array.isArray(rute?.data) ? rute.data : []);
+    setTrailsLive(!!rute?.success);
   }, []);
+
+  const bukaRute = (t) =>
+    dialog.show(
+      t.title,
+      `${t.description}\n\n${t.city} · ${t.distance_km} km · ${t.est_duration_min} menit\n± ${Number(t.est_steps || 0).toLocaleString('id-ID')} langkah · ± ${t.est_kcal} kkal\n${t.waypoints_count} titik singgah · ${t.difficulty}\n\nData rute dari NusaJalur (kelompok matchabaobei).`
+    );
 
   useEffect(() => { load(); }, [load]);
 
@@ -143,6 +155,33 @@ export default function HomeScreen({ navigation }) {
                   {!eventsLive ? <Text style={font.caption}>Masih contoh jadwal, belum dari API kelompok lain.</Text> : null}
                 </View>
               ) : null}
+
+              {trails.length ? (
+                <View style={{ gap: space.md }}>
+                  <SectionTitle title="Jalan sehat sambil wisata" />
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.bleed}
+                    contentContainerStyle={styles.events}
+                  >
+                    {trails.map((t) => (
+                      <Card key={t.trail_id} style={styles.trail} onPress={() => bukaRute(t)}>
+                        <Text style={styles.eventTitle} numberOfLines={1}>{t.title}</Text>
+                        <Text style={font.caption} numberOfLines={1}>{t.theme} · {t.city}</Text>
+                        <View style={styles.angka}>
+                          <Angka icon="footsteps" nilai={Number(t.est_steps || 0).toLocaleString('id-ID')} satuan="langkah" />
+                          <Angka icon="flame" nilai={t.est_kcal} satuan="kkal" />
+                          <Angka icon="time" nilai={t.est_duration_min} satuan="menit" />
+                        </View>
+                      </Card>
+                    ))}
+                  </ScrollView>
+                  <Text style={font.caption}>
+                    {trailsLive ? 'Dari NusaJalur, kelompok matchabaobei.' : 'Masih contoh rute, belum dari API matchabaobei.'}
+                  </Text>
+                </View>
+              ) : null}
             </>
           ) : null}
 
@@ -168,6 +207,16 @@ export default function HomeScreen({ navigation }) {
   );
 }
 
+function Angka({ icon, nilai, satuan }) {
+  return (
+    <View style={styles.angkaItem}>
+      <Icon name={icon} size={16} color={colors.primary} />
+      <Text style={styles.angkaNilai}>{nilai}</Text>
+      <Text style={styles.angkaSatuan}>{satuan}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   hero: { paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.xl, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
   bulat: { position: 'absolute', top: -70, right: -50, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,255,255,0.12)' },
@@ -190,6 +239,11 @@ const styles = StyleSheet.create({
   eventBody: { padding: space.md, gap: 2 },
   eventTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
   eventDate: { fontSize: 12, fontWeight: '700', color: colors.primaryDark },
+  trail: { width: 230, padding: space.md, gap: 2 },
+  angka: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.border },
+  angkaItem: { alignItems: 'center', gap: 2 },
+  angkaNilai: { fontSize: 14, fontWeight: '800', color: colors.text },
+  angkaSatuan: { fontSize: 11, color: colors.textTertiary },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, marginTop: -space.sm },
   rowTitle: { fontSize: 14.5, fontWeight: '700', color: colors.text },
 });

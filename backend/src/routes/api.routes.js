@@ -598,19 +598,41 @@ router.get('/public/hazard-alerts', verifyApiKey, (req, res) => {
 // Kelompok KKB (Acara Budaya Besar) & Trip Navigasi
 // ----------------------------------------------------
 // Kelompok matchabaobei. Alamat & kunci dibaca dari .env supaya tidak ikut tersimpan di repo.
-router.get('/peer/matchabaobei', async (req, res) => {
-  const base = process.env.MATCHA_API_URL;
+// Repo mereka: github.com/gasukabawang/nusajalur-matchabaobei (FastAPI, header X-API-Key).
+async function panggilMatcha(path, query) {
+  const base = (process.env.MATCHA_API_URL || '').replace(/\/+$/, '');
   const key = process.env.MATCHA_API_KEY;
-  if (!base || !key) return res.json({ success: false, status: 'Belum diatur' });
+  if (!base || !key) return { success: false, status: 'Belum diatur' };
+  const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== '')).toString();
   try {
-    const r = await fetch(base + (process.env.MATCHA_API_PATH || ''), {
-      headers: { 'X-API-Key': key },
+    const r = await fetch(`${base}${path}${qs ? `?${qs}` : ''}`, {
+      headers: { 'X-API-Key': key, Accept: 'application/json' },
       signal: AbortSignal.timeout(5000),
     });
-    res.json({ success: r.ok, status: r.ok ? 'Online' : 'Offline', code: r.status });
+    if (!r.ok) return { success: false, status: 'Offline', code: r.status };
+    return { success: true, status: 'Online', code: r.status, body: await r.json() };
   } catch (err) {
-    res.json({ success: false, status: 'Offline' });
+    return { success: false, status: 'Offline' };
   }
+}
+
+// Rute jalan kaki budaya + estimasi langkah, kalori, durasi (endpoint khusus kelompok kita).
+router.get('/peer/matchabaobei', async (req, res) => {
+  const hasil = await panggilMatcha(process.env.MATCHA_API_PATH || '/public/measured-trails', {
+    min_kcal: req.query.min_kcal,
+    max_kcal: req.query.max_kcal,
+  });
+  const { body, ...info } = hasil;
+  res.json({ ...info, total: body?.total_trails ?? 0, data: Array.isArray(body?.trails) ? body.trails : [] });
+});
+
+// Titik wisata & UMKM di sekitar koordinat (Haversine di sisi mereka).
+router.get('/peer/matchabaobei/nearby', async (req, res) => {
+  const { lat, lon, radius_m } = req.query;
+  if (!lat || !lon) return res.status(400).json({ success: false, message: 'Parameter lat dan lon wajib diisi.' });
+  const hasil = await panggilMatcha('/public/destinations-nearby', { lat, lon, radius_m });
+  const { body, ...info } = hasil;
+  res.json({ ...info, total: body?.total_found ?? 0, data: Array.isArray(body?.destinations) ? body.destinations : [] });
 });
 
 router.get('/peer/kkb', async (req, res) => {

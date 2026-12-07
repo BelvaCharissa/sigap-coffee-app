@@ -42,7 +42,7 @@ export default function ProfileScreen({ navigation }) {
     const live = kkb.status === 'Online';
     dialog.show(
       'Data kelompok lain',
-      `matchabaobei: ${matcha.status}\n\n${ApiService.getKkbSubdomain()}.stei.fun\n${kkb.data?.length || 0} acara ditampilkan${live ? '.' : ' (data contoh).'}\n\nPanduan jalan: ${data.total_steps} langkah, ${data.total_distance_meter} m, ${data.total_duration_minutes} menit.`
+      `matchabaobei: ${matcha.status}, ${matcha.data?.length || 0} rute jalan${matcha.success ? '.' : ' (data contoh).'}\n\n${ApiService.getKkbSubdomain()}.stei.fun\n${kkb.data?.length || 0} acara ditampilkan${live ? '.' : ' (data contoh).'}\n\nPanduan jalan: ${data.total_steps} langkah, ${data.total_distance_meter} m, ${data.total_duration_minutes} menit.`
     );
   });
 

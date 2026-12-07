@@ -50,24 +50,42 @@ tanya() {
   done
 }
 
-tanya TUNNEL_TOKEN   "token Cloudflare Tunnel, diawali eyJ" ya
 tanya API_KEY        "API key SIGAP untuk kelompok lain" ya
 tanya MATCHA_API_KEY "API key dari kelompok matchabaobei, Enter untuk lewati" tidak
 
-case "$(ambil TUNNEL_TOKEN)" in
-  eyJ*) ;;
-  *) echo "[x] TUNNEL_TOKEN tidak diawali eyJ, sepertinya salah salin. Perbaiki di .env"; exit 1 ;;
-esac
+# Tunnel: kalau cloudflared sudah jalan langsung di STB (systemctl), container tunnel tidak perlu.
+PROFIL=""
+if pgrep -x cloudflared >/dev/null 2>&1 && ! docker ps --format '{{.Names}}' | grep -q '^sigap-cloudflare-tunnel$'; then
+  echo "[i] cloudflared sudah jalan di STB, container tunnel dilewati."
+else
+  tanya TUNNEL_TOKEN "token Cloudflare Tunnel (diawali eyJ), Enter kalau tunnel diurus di luar Docker" tidak
+  case "$(ambil TUNNEL_TOKEN)" in
+    '') echo "[!] Tanpa TUNNEL_TOKEN: container tunnel tidak dijalankan" ;;
+    eyJ*) PROFIL="--profile tunnel"
+          echo "    Route di Cloudflare harus mengarah ke http://gateway:80" ;;
+    *) echo "[x] TUNNEL_TOKEN tidak diawali eyJ, sepertinya salah salin. Perbaiki di .env"; exit 1 ;;
+  esac
+fi
 
 [ -f webapp/index.html ] || { echo "[x] webapp/index.html tidak ada, jalankan git pull"; exit 1; }
 
-docker compose up -d --build
+PORT_GW="$(ambil GATEWAY_PORT)"; PORT_GW="${PORT_GW:-80}"
+if ss -ltn 2>/dev/null | grep -qE "[:.]$PORT_GW\s" && ! docker ps --format '{{.Names}}' | grep -q '^sigap-gateway$'; then
+  echo "[x] Port $PORT_GW di STB sudah dipakai program lain (cek: sudo ss -ltnp | grep :$PORT_GW)."
+  echo "    Hentikan program itu dulu, karena route Cloudflare /api mengarah ke localhost:$PORT_GW."
+  exit 1
+fi
+
+# shellcheck disable=SC2086
+docker compose $PROFIL up -d --build
 echo
 docker compose ps
 echo
-echo "[i] Menunggu tunnel tersambung..."
-sleep 8
-docker compose logs tunnel --tail=15
-echo
-curl -fsS http://localhost:8080/api/health && echo && echo "[ok] gateway + core-service jalan" \
+if [ -n "$PROFIL" ]; then
+  echo "[i] Menunggu tunnel tersambung..."
+  sleep 8
+  docker compose $PROFIL logs tunnel --tail=15
+  echo
+fi
+curl -fsS "http://localhost:$PORT_GW/api/health" && echo && echo "[ok] gateway + core-service jalan" \
   || echo "[x] health check gagal, cek: docker compose logs core-service"

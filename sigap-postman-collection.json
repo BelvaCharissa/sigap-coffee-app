@@ -2,13 +2,13 @@
   "info": {
     "_postman_id": "c1f73650-74e9-4e78-98e1-5bc418a09fca",
     "name": "SIGAP Microservice API Collection (TST x PWAM)",
-    "description": "Koleksi API Lengkap untuk Microservice SIGAP. Mendukung pengujian lokal (localhost:8080/api) dan Cloudflare Tunnel (sigap.stei.fun/api).",
+    "description": "Koleksi API Lengkap untuk Microservice SIGAP. Mendukung pengujian lokal (localhost/api) dan Cloudflare Tunnel (sigap.stei.fun/api).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:8080/api",
+      "value": "http://localhost/api",
       "type": "string"
     },
     {

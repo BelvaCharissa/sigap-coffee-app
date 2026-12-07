@@ -58,6 +58,12 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_M
   }
 }
 
+// Contoh bentuk data /public/measured-trails NusaJalur, hanya dipakai saat API belum tersambung.
+const CONTOH_RUTE_MATCHA = [
+  { trail_id: 'contoh-1', title: 'Jelajah Braga Heritage', theme: 'Arsitektur kolonial', description: 'Susuri gedung art deco sepanjang Jalan Braga sampai Gedung Merdeka.', city: 'Bandung', distance_km: 2.1, est_duration_min: 35, est_steps: 2800, est_kcal: 120, difficulty: 'Mudah', waypoints_count: 5 },
+  { trail_id: 'contoh-2', title: 'Kuliner Pasar Baru', theme: 'Kuliner & UMKM', description: 'Jalan kaki sambil mampir ke UMKM kuliner legendaris di sekitar Pasar Baru.', city: 'Bandung', distance_km: 3.4, est_duration_min: 55, est_steps: 4500, est_kcal: 190, difficulty: 'Sedang', waypoints_count: 6 },
+];
+
 const dalamHari = (n) => new Date(Date.now() + n * 86400000).toISOString().split('T')[0];
 
 export class ApiService {
@@ -556,13 +562,16 @@ export class ApiService {
   // Base URL: https://<subdomain-kkb>.stei.fun
   // Publik tanpa key, rate limit ~10 req/detik per IP (burst 40)
   // ====================================================
-  // Status API kelompok matchabaobei, lewat backend kita (kuncinya tidak pernah ada di aplikasi).
+  // Rute jalan budaya dari kelompok matchabaobei (NusaJalur), lewat backend kita
+  // supaya kuncinya tidak pernah ada di aplikasi. Kalau belum tersambung, pakai contoh berlabel.
   static async fetchPeerMatcha() {
     try {
-      const res = await fetch(`${activeBaseUrl}/peer/matchabaobei`);
-      return await res.json();
+      const res = await fetchWithTimeout(`${activeBaseUrl}/peer/matchabaobei`, {}, 7000);
+      const json = await res.json();
+      if (json?.success && Array.isArray(json.data) && json.data.length) return json;
+      return { ...json, success: false, data: CONTOH_RUTE_MATCHA };
     } catch (_) {
-      return { success: false, status: 'Server SIGAP belum terjangkau' };
+      return { success: false, status: 'Server SIGAP belum terjangkau', data: CONTOH_RUTE_MATCHA };
     }
   }
 

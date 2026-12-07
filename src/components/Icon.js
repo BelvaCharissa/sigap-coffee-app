@@ -21,7 +21,9 @@ import { Drop } from 'phosphor-react-native/src/icons/Drop';
 import { Eye } from 'phosphor-react-native/src/icons/Eye';
 import { EyeSlash } from 'phosphor-react-native/src/icons/EyeSlash';
 import { FileText } from 'phosphor-react-native/src/icons/FileText';
+import { Fire } from 'phosphor-react-native/src/icons/Fire';
 import { FirstAidKit } from 'phosphor-react-native/src/icons/FirstAidKit';
+import { Footprints } from 'phosphor-react-native/src/icons/Footprints';
 import { GoogleLogo } from 'phosphor-react-native/src/icons/GoogleLogo';
 import { Graph } from 'phosphor-react-native/src/icons/Graph';
 import { HardDrives } from 'phosphor-react-native/src/icons/HardDrives';
@@ -62,6 +64,7 @@ const MAP = {
   add: Plus, remove: Minus, time: Clock, call: Phone, 'shield-checkmark': ShieldCheck,
   eye: Eye, 'eye-off': EyeSlash, checkbox: CheckSquare, square: Square, 'logo-google': GoogleLogo,
   'bag-handle': Bag, star: Star, server: HardDrives, 'git-network': Graph, 'document-text': FileText,
+  footsteps: Footprints, flame: Fire,
 };
 
 const BOLD = ['add', 'remove', 'close', 'arrow-back', 'chevron-forward', 'chevron-up', 'chevron-down', 'logo-google', 'search'];
