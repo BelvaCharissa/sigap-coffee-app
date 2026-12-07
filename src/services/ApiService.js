@@ -23,7 +23,7 @@ const DEFAULT_TIMEOUT_MS = 5000;
 // Hostname terdaftar sesuai aturan kelas K01/K02
 // coffee.stei.fun = Cloudflare Tunnel ke localhost:3000 (backend Express SIGAP)
 let activeBaseUrl = process.env.EXPO_PUBLIC_API_URL || 'https://coffee.stei.fun/api';
-let activeKkbSubdomain = process.env.EXPO_PUBLIC_KKB_SUBDOMAIN || 'budaya'; // Default subdomain KKB (bisa diubah saat subdomain resmi aktif)
+let activeKkbSubdomain = process.env.EXPO_PUBLIC_KKB_SUBDOMAIN || 'ciciclaypot'; // Subdomain resmi KKB (ciciclaypot.stei.fun)
 let authToken = null;
 let currentActiveUser = null;
 
@@ -581,7 +581,7 @@ export class ApiService {
     minAttendance = 500,
     subdomain = null,
   } = {}) {
-    const sub = subdomain || activeKkbSubdomain || 'budaya';
+    const sub = subdomain || activeKkbSubdomain || 'ciciclaypot';
     const baseUrl = `https://${sub}.stei.fun`;
 
     // Default tanggal rentang 30 hari ke depan bila tidak dispesifikasikan
@@ -599,15 +599,31 @@ export class ApiService {
           'Accept': 'application/json',
           'User-Agent': 'SIGAP-PWAM-App/1.0 (K01-K02)',
         },
-      }, 3500);
+      }, 4500);
 
       if (!res.ok) throw new Error(`KKB Events status ${res.status}`);
       const json = await res.json();
+      const rawItems = Array.isArray(json) ? json : json.items || json.data || json.events || [];
+      const normalized = rawItems.map((ev) => ({
+        id: ev.id,
+        nama: ev.nama || ev.name || 'Acara Budaya',
+        kategori: ev.kategori || (ev.setting === 'indoor' ? 'Acara Budaya (Indoor)' : 'Acara Budaya (Outdoor)'),
+        tanggal: ev.tanggal || ev.start_date,
+        end_date: ev.end_date || ev.tanggal || ev.start_date,
+        waktu: ev.waktu || (ev.setting === 'indoor' ? 'Indoor' : 'Outdoor'),
+        lokasi: ev.lokasi || ev.location_text || 'Bandung Raya',
+        latitude: ev.latitude ?? ev.location?.lat ?? -6.9175,
+        longitude: ev.longitude ?? ev.location?.lon ?? 107.6093,
+        estimasi_pengunjung: ev.estimasi_pengunjung ?? ev.expected_attendance ?? 0,
+        deskripsi: ev.deskripsi || ev.description || '',
+        date_confirmed: ev.date_confirmed,
+        featured: ev.featured,
+      }));
       return {
         status: 'Online',
         source: `${sub}.stei.fun`,
         url: targetUrl,
-        data: Array.isArray(json) ? json : json.data || json.events || [],
+        data: normalized,
         rateLimitInfo: '10 req/s (burst 40) - Publik tanpa key',
       };
     } catch (err) {
@@ -687,8 +703,9 @@ export class ApiService {
   static findNearestApotekForEvent(event, faskesList) {
     if (!event || !faskesList || faskesList.length === 0) return null;
 
-    const eventLat = event.latitude;
-    const eventLng = event.longitude;
+    const eventLat = event.latitude ?? event.location?.lat;
+    const eventLng = event.longitude ?? event.location?.lon;
+    if (eventLat == null || eventLng == null) return null;
 
     // Filter khusus Apotek atau Faskes yang memiliki instalasi farmasi / obat
     const candidates = faskesList.filter(

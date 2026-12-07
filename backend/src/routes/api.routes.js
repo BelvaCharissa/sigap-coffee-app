@@ -636,7 +636,7 @@ router.get('/peer/matchabaobei/nearby', async (req, res) => {
 });
 
 router.get('/peer/kkb', async (req, res) => {
-  const KKB_SUBDOMAIN = process.env.KKB_SUBDOMAIN || 'budaya';
+  const KKB_SUBDOMAIN = process.env.KKB_SUBDOMAIN || 'ciciclaypot';
   const KKB_URL = `https://${KKB_SUBDOMAIN}.stei.fun/api/events`;
   const from = req.query.from || new Date().toISOString().split('T')[0];
   const to = req.query.to || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
@@ -644,7 +644,7 @@ router.get('/peer/kkb', async (req, res) => {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    const timer = setTimeout(() => controller.abort(), 4500);
 
     const peerResp = await fetch(`${KKB_URL}?from=${from}&to=${to}&min_attendance=${minAttendance}`, {
       signal: controller.signal,
@@ -653,7 +653,21 @@ router.get('/peer/kkb', async (req, res) => {
     clearTimeout(timer);
 
     if (!peerResp.ok) throw new Error(`Peer KKB HTTP ${peerResp.status}`);
-    const data = await peerResp.json();
+    const json = await peerResp.json();
+    const rawItems = Array.isArray(json) ? json : json.items || json.data || json.events || [];
+    const data = rawItems.map((ev) => ({
+      id: ev.id,
+      nama: ev.nama || ev.name || 'Acara Budaya',
+      kategori: ev.kategori || (ev.setting === 'indoor' ? 'Acara Budaya (Indoor)' : 'Acara Budaya (Outdoor)'),
+      tanggal: ev.tanggal || ev.start_date,
+      end_date: ev.end_date || ev.tanggal || ev.start_date,
+      waktu: ev.waktu || (ev.setting === 'indoor' ? 'Indoor' : 'Outdoor'),
+      lokasi: ev.lokasi || ev.location_text || 'Bandung Raya',
+      latitude: ev.latitude ?? ev.location?.lat ?? -6.9175,
+      longitude: ev.longitude ?? ev.location?.lon ?? 107.6093,
+      estimasi_pengunjung: ev.estimasi_pengunjung ?? ev.expected_attendance ?? 0,
+      deskripsi: ev.deskripsi || ev.description || '',
+    }));
 
     return res.json({
       success: true,
