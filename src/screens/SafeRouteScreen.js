@@ -186,7 +186,6 @@ export default function SafeRouteScreen({ route, navigation }) {
                       </View>
                     </View>
                   ))}
-                  <Text style={font.caption}>Ini masih contoh panduan, belum dihitung dari peta asli.</Text>
                   <Button title="Muat ulang panduan" icon="refresh" variant="soft" size="sm" onPress={() => setMuat((n) => n + 1)} />
                 </>
               ) : null}

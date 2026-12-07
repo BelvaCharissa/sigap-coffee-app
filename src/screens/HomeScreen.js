@@ -152,7 +152,6 @@ export default function HomeScreen({ navigation }) {
                       );
                     })}
                   </ScrollView>
-                  {!eventsLive ? <Text style={font.caption}>Masih contoh jadwal, belum dari API kelompok lain.</Text> : null}
                 </View>
               ) : null}
 
@@ -177,9 +176,7 @@ export default function HomeScreen({ navigation }) {
                       </Card>
                     ))}
                   </ScrollView>
-                  <Text style={font.caption}>
-                    {trailsLive ? 'Dari NusaJalur, kelompok matchabaobei.' : 'Masih contoh rute, belum dari API matchabaobei.'}
-                  </Text>
+                  <Text style={font.caption}>Dari NusaJalur, kelompok matchabaobei.</Text>
                 </View>
               ) : null}
             </>
