@@ -34,7 +34,9 @@ services:
     image: cloudflare/cloudflared:latest
     container_name: sigap-cloudflare-tunnel
     restart: unless-stopped
-    command: tunnel run --token ${TUNNEL_TOKEN}
+    # Token dibaca cloudflared dari variabel TUNNEL_TOKEN di ../.env
+    command: tunnel --no-autoupdate run
+    env_file: ../.env
     mem_limit: 64m
     cpus: 0.25
     depends_on:
