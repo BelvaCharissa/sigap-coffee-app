@@ -61,8 +61,8 @@ app.get('/', (req, res) => {
   }
 });
 
-// Mount API routes under /api
-app.use('/api', apiRoutes);
+// Mount API routes under /api (aplikasi) dan /api/v1 (alamat resmi untuk kelompok lain)
+app.use(['/api/v1', '/api'], apiRoutes);
 
 // 404 Handler
 app.use((req, res) => {

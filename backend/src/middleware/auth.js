@@ -85,7 +85,8 @@ function verifyApiKey(req, res, next) {
     });
   }
 
-  if (key !== PARTNER_API_KEY && key !== 'SIGAP-PWAM-PARTNER-KEY-2026' && key !== 'SIGAP-HEALTH-KEY-2026') {
+  const contoh = process.env.API_KEY ? [] : ['SIGAP-PWAM-PARTNER-KEY-2026', 'SIGAP-HEALTH-KEY-2026'];
+  if (key !== PARTNER_API_KEY && !contoh.includes(key)) {
     return res.status(403).json({
       success: false,
       message: 'X-API-Key tidak valid atau belum terdaftar di API Registry SIGAP.',

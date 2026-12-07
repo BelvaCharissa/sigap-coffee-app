@@ -59,9 +59,6 @@ export default function HomeScreen({ navigation }) {
     setRefreshing(false);
   };
 
-  const event = events[0];
-  const dekatAcara = event ? ApiService.findNearestApotekForEvent(event, faskesList) : null;
-
   return (
     <Screen>
       <ScrollView
@@ -113,19 +110,38 @@ export default function HomeScreen({ navigation }) {
                 ))}
               </View>
 
-              {event ? (
-                <Card
-                  style={styles.event}
-                  onPress={() => navigation.navigate('Rute', { targetFaskes: dekatAcara, fromEvent: event })}
-                >
-                  <Scene height={104} />
-                  <LinearGradient colors={['rgba(10,45,34,0.05)', 'rgba(10,45,34,0.88)']} style={styles.eventShade}>
-                    <Text style={styles.eventTitle} numberOfLines={1}>{event.nama}</Text>
-                    <Text style={styles.eventText}>
-                      {tanggal(event.tanggal)} · bakal ramai{eventsLive ? '' : ' · contoh jadwal'}
-                    </Text>
-                  </LinearGradient>
-                </Card>
+              {events.length ? (
+                <View style={{ gap: space.md }}>
+                  <SectionTitle title="Acara budaya" />
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.bleed}
+                    contentContainerStyle={styles.events}
+                  >
+                    {events.map((e) => {
+                      const dekat = ApiService.findNearestApotekForEvent(e, faskesList);
+                      return (
+                        <Card
+                          key={e.id}
+                          style={styles.event}
+                          onPress={() => navigation.navigate('Rute', { targetFaskes: dekat, fromEvent: e })}
+                        >
+                          <Scene height={86} />
+                          <View style={styles.eventBody}>
+                            <Text style={styles.eventTitle} numberOfLines={1}>{e.nama}</Text>
+                            <Text style={styles.eventDate}>{tanggal(e.tanggal)} · {e.waktu}</Text>
+                            <Text style={font.caption} numberOfLines={1}>{e.lokasi}</Text>
+                            {e.estimasi_pengunjung ? (
+                              <Text style={font.caption}>± {e.estimasi_pengunjung.toLocaleString('id-ID')} pengunjung</Text>
+                            ) : null}
+                          </View>
+                        </Card>
+                      );
+                    })}
+                  </ScrollView>
+                  {!eventsLive ? <Text style={font.caption}>Masih contoh jadwal, belum dari API kelompok lain.</Text> : null}
+                </View>
               ) : null}
             </>
           ) : null}
@@ -168,10 +184,12 @@ const styles = StyleSheet.create({
   tile: { width: '23%', alignItems: 'center', gap: space.sm },
   tileBox: { width: 62, height: 62, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', ...shadow },
   tileText: { fontSize: 12, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  event: { padding: 0, overflow: 'hidden', borderWidth: 0 },
-  eventShade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'flex-end', padding: space.lg },
-  eventTitle: { fontSize: 15, fontWeight: '800', color: colors.textLight },
-  eventText: { fontSize: 12, color: 'rgba(255,255,255,0.92)', marginTop: 2 },
+  bleed: { marginHorizontal: -space.xl },
+  events: { gap: space.md, paddingHorizontal: space.xl, paddingBottom: space.xs },
+  event: { width: 250, padding: 0, overflow: 'hidden' },
+  eventBody: { padding: space.md, gap: 2 },
+  eventTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
+  eventDate: { fontSize: 12, fontWeight: '700', color: colors.primaryDark },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, marginTop: -space.sm },
   rowTitle: { fontSize: 14.5, fontWeight: '700', color: colors.text },
 });

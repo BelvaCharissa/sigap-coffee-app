@@ -556,6 +556,16 @@ export class ApiService {
   // Base URL: https://<subdomain-kkb>.stei.fun
   // Publik tanpa key, rate limit ~10 req/detik per IP (burst 40)
   // ====================================================
+  // Status API kelompok matchabaobei, lewat backend kita (kuncinya tidak pernah ada di aplikasi).
+  static async fetchPeerMatcha() {
+    try {
+      const res = await fetch(`${activeBaseUrl}/peer/matchabaobei`);
+      return await res.json();
+    } catch (_) {
+      return { success: false, status: 'Server SIGAP belum terjangkau' };
+    }
+  }
+
   static async fetchPeerCulturalEvents({
     from = null,
     to = null,

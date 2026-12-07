@@ -37,11 +37,12 @@ export default function ProfileScreen({ navigation }) {
   const cekIntegrasi = run('peer', async () => {
     const kkb = await ApiService.fetchPeerCulturalEvents({ minAttendance: 500 });
     const trip = await ApiService.fetchUserTrips();
+    const matcha = await ApiService.fetchPeerMatcha();
     const data = trip.data || trip;
     const live = kkb.status === 'Online';
     dialog.show(
-      live ? 'Data acara tersambung' : 'Data acara belum tersambung',
-      `${ApiService.getKkbSubdomain()}.stei.fun\n${kkb.data?.length || 0} acara ditampilkan${live ? '.' : ' (data contoh).'}\n\nPanduan jalan: ${data.total_steps} langkah, ${data.total_distance_meter} m, ${data.total_duration_minutes} menit.`
+      'Data kelompok lain',
+      `matchabaobei: ${matcha.status}\n\n${ApiService.getKkbSubdomain()}.stei.fun\n${kkb.data?.length || 0} acara ditampilkan${live ? '.' : ' (data contoh).'}\n\nPanduan jalan: ${data.total_steps} langkah, ${data.total_distance_meter} m, ${data.total_duration_minutes} menit.`
     );
   });
 

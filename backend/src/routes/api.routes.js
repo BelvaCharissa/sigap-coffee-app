@@ -597,6 +597,22 @@ router.get('/public/hazard-alerts', verifyApiKey, (req, res) => {
 // TST Tugas 3 & PWAM Deliverable #3 (Slide 14-16 & 22)
 // Kelompok KKB (Acara Budaya Besar) & Trip Navigasi
 // ----------------------------------------------------
+// Kelompok matchabaobei. Alamat & kunci dibaca dari .env supaya tidak ikut tersimpan di repo.
+router.get('/peer/matchabaobei', async (req, res) => {
+  const base = process.env.MATCHA_API_URL;
+  const key = process.env.MATCHA_API_KEY;
+  if (!base || !key) return res.json({ success: false, status: 'Belum diatur' });
+  try {
+    const r = await fetch(base + (process.env.MATCHA_API_PATH || ''), {
+      headers: { 'X-API-Key': key },
+      signal: AbortSignal.timeout(5000),
+    });
+    res.json({ success: r.ok, status: r.ok ? 'Online' : 'Offline', code: r.status });
+  } catch (err) {
+    res.json({ success: false, status: 'Offline' });
+  }
+});
+
 router.get('/peer/kkb', async (req, res) => {
   const KKB_SUBDOMAIN = process.env.KKB_SUBDOMAIN || 'budaya';
   const KKB_URL = `https://${KKB_SUBDOMAIN}.stei.fun/api/events`;
