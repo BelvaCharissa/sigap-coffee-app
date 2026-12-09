@@ -10,6 +10,13 @@ RUN npm ci --only=production || npm install --omit=dev
 
 # Copy application code
 COPY src/ ./src/
+COPY openapi.yaml ./openapi.yaml
+
+# Data persisten (akun, laporan stok, faskes baru, API key) ditulis ke volume ini
+ENV DATA_DIR=/app/data
+RUN mkdir -p /app/data && chown node:node /app/data
+VOLUME ["/app/data"]
+USER node
 
 # Environmental configuration
 ENV NODE_ENV=production

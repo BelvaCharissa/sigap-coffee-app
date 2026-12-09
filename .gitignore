@@ -51,3 +51,6 @@ yarn-error.*
 # template env (tanpa rahasia) tetap ikut repo
 !.env.example
 ssl/
+
+# data runtime backend (akun, laporan, API key)
+backend/data/

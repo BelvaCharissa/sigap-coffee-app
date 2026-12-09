@@ -50,7 +50,18 @@ tanya() {
   done
 }
 
-tanya API_KEY        "API key SIGAP untuk kelompok lain" ya
+if [ -z "$(ambil ADMIN_PASSWORD)" ]; then
+  simpan ADMIN_PASSWORD "$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  echo "[i] ADMIN_PASSWORD acak dibuat (lihat di .env, berikan hanya ke dosen/asisten)"
+fi
+
+if [ -z "$(ambil PARTNER_API_KEYS)" ] && [ -z "$(ambil API_KEY)" ]; then
+  KEY1="sgp_$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  KEY2="sgp_$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  KEY3="sgp_$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  simpan PARTNER_API_KEYS "matchabaobei:$KEY1,ciciclaypot:$KEY2,dosen:$KEY3"
+  echo "[i] PARTNER_API_KEYS dibuat (satu key per kelompok). Kirim key ke tiap kelompok lewat jalur pribadi."
+fi
 tanya MATCHA_API_KEY "API key dari kelompok matchabaobei, Enter untuk lewati" tidak
 
 # Tunnel: kalau cloudflared sudah jalan langsung di STB (systemctl), container tunnel tidak perlu.

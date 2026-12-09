@@ -4,7 +4,9 @@ const assert = require('node:assert/strict');
 const PenghitungStatusStok = require('../src/domain/PenghitungStatusStok');
 const PenilaiKeamananRute = require('../src/domain/PenilaiKeamananRute');
 const PemilihKartu = require('../src/domain/PemilihKartu');
-const { generateToken, verifyUserToken, JWT_SECRET } = require('../src/middleware/auth');
+process.env.DATA_DIR = ':memory:';
+process.env.NODE_ENV = 'test';
+const { generateToken, JWT_SECRET } = require('../src/middleware/auth');
 const jwt = require('jsonwebtoken');
 
 test('DDD Invariant FR-KO-04: Laporan Mitra Terverifikasi mengalahkan laporan warga', () => {
