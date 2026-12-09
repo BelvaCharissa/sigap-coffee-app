@@ -176,7 +176,6 @@ export default function HomeScreen({ navigation }) {
                       </Card>
                     ))}
                   </ScrollView>
-                  <Text style={font.caption}>Dari NusaJalur, kelompok matchabaobei.</Text>
                 </View>
               ) : null}
             </>
