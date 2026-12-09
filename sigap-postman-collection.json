@@ -1,245 +1,967 @@
 {
   "info": {
-    "_postman_id": "c1f73650-74e9-4e78-98e1-5bc418a09fca",
-    "name": "SIGAP Microservice API Collection (TST x PWAM)",
-    "description": "Koleksi API Lengkap untuk Microservice SIGAP. Mendukung pengujian lokal (localhost/api) dan Cloudflare Tunnel (sigap.stei.fun/api).",
+    "name": "SIGAP Core API v2",
+    "description": "Koleksi uji SIGAP. Isi variabel password, adminPassword, dan partnerKey sendiri (jangan commit nilai rahasia). Jalankan folder \"Akun\" lebih dulu agar token terisi.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost/api",
-      "type": "string"
+      "value": "https://coffee.stei.fun/api"
     },
     {
-      "key": "apiKey",
-      "value": "SIGAP-PARTNER-ACCESS-KEY-2026",
-      "type": "string"
+      "key": "password",
+      "value": ""
     },
     {
-      "key": "authToken",
-      "value": "",
-      "type": "string"
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "partnerKey",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
     }
   ],
   "item": [
     {
-      "name": "1. Health Check",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/health",
-          "host": ["{{baseUrl}}"],
-          "path": ["health"]
-        }
-      }
-    },
-    {
-      "name": "2. Auth - Login Warga",
-      "event": [
+      "name": "Health",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "var jsonData = pm.response.json();",
-              "if (jsonData.token) {",
-              "    pm.collectionVariables.set('authToken', jsonData.token);",
-              "}"
-            ],
-            "type": "text/javascript"
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
           }
         }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"indah@sigap.itb.ac.id\",\n  \"password\": \"sigap123\"\n}"
+      ]
+    },
+    {
+      "name": "Akun",
+      "item": [
+        {
+          "name": "Login warga",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"indah@sigap.itb.ac.id\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
         },
-        "url": {
-          "raw": "{{baseUrl}}/auth/login",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "login"]
-        }
-      }
-    },
-    {
-      "name": "3. Auth - Login Mitra Faskes",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"mitra.kimiafarma@sigap.itb.ac.id\",\n  \"password\": \"sigap123\"\n}"
+        {
+          "name": "Login admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@sigap.stei.fun\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
         },
-        "url": {
-          "raw": "{{baseUrl}}/auth/login",
-          "host": ["{{baseUrl}}"],
-          "path": ["auth", "login"]
+        {
+          "name": "Login sandi kosong → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"indah@sigap.itb.ac.id\",\n  \"password\": \"\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ditolak 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Warga Uji\",\n  \"email\": \"uji{{$randomInt}}@contoh.id\",\n  \"password\": \"rahasia1\",\n  \"role\": \"Warga\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Profil saya",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Daftar klaim",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/klaim",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "klaim"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
         }
-      }
+      ]
     },
     {
-      "name": "4. Direktori - List Faskes",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/faskes?kategori=Semua",
-          "host": ["{{baseUrl}}"],
-          "path": ["faskes"],
-          "query": [{ "key": "kategori", "value": "Semua" }]
-        }
-      }
-    },
-    {
-      "name": "5. Obat - List Katalog",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/obat",
-          "host": ["{{baseUrl}}"],
-          "path": ["obat"]
-        }
-      }
-    },
-    {
-      "name": "6. Stok - Cek Ketersediaan Obat",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/stok?faskesId=faskes_1&obatId=obat_1",
-          "host": ["{{baseUrl}}"],
-          "path": ["stok"],
-          "query": [
-            { "key": "faskesId", "value": "faskes_1" },
-            { "key": "obatId", "value": "obat_1" }
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Daftar pengguna",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Daftar API key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/api-keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "api-keys"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buat API key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/api-keys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "api-keys"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kelompok\": \"kelompok-uji\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cabut API key",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/api-keys/:id/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "api-keys",
+                ":id",
+                "revoke"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Warga akses admin → 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ditolak 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
           ]
         }
-      }
+      ]
     },
     {
-      "name": "7. Stok - Laporkan Stok (Warga / Mitra)",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{authToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"faskesId\": \"faskes_1\",\n  \"obatId\": \"obat_1\",\n  \"status\": \"Ada\",\n  \"catatan\": \"Stok baru datang 20 botol tadi pagi\"\n}"
+      "name": "Faskes & Obat",
+      "item": [
+        {
+          "name": "Daftar faskes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/faskes?kategori=Apotek",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "faskes"
+              ],
+              "query": [
+                {
+                  "key": "kategori",
+                  "value": "Apotek"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
         },
-        "url": {
-          "raw": "{{baseUrl}}/stok/lapor",
-          "host": ["{{baseUrl}}"],
-          "path": ["stok", "lapor"]
-        }
-      }
-    },
-    {
-      "name": "8. Kondisi Jalan - Snapshot Cuaca Live",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/kondisi-jalan/cuaca?lat=-6.89&lng=107.61",
-          "host": ["{{baseUrl}}"],
-          "path": ["kondisi-jalan", "cuaca"]
-        }
-      }
-    },
-    {
-      "name": "9. Kondisi Jalan - List Bahaya Jalan",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/kondisi-jalan/bahaya",
-          "host": ["{{baseUrl}}"],
-          "path": ["kondisi-jalan", "bahaya"]
-        }
-      }
-    },
-    {
-      "name": "10. Rute Aman - Hitung Opsi Tercepat & Teraman",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"faskesId\": \"faskes_1\",\n  \"userLat\": -6.8915,\n  \"userLng\": 107.6107\n}"
+        {
+          "name": "Detail faskes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/faskes/faskes_1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "faskes",
+                "faskes_1"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
         },
-        "url": {
-          "raw": "{{baseUrl}}/rute-aman/hitung",
-          "host": ["{{baseUrl}}"],
-          "path": ["rute-aman", "hitung"]
+        {
+          "name": "Katalog obat",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/obat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "obat"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Status stok",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/stok?faskesId=faskes_1&obatId=obat_1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "stok"
+              ],
+              "query": [
+                {
+                  "key": "faskesId",
+                  "value": "faskes_1"
+                },
+                {
+                  "key": "obatId",
+                  "value": "obat_1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Lapor stok",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/stok/lapor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "stok",
+                "lapor"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"faskesId\": \"faskes_1\",\n  \"obatId\": \"obat_1\",\n  \"status\": \"Ada\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Pesan obat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pesanan"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"faskesId\": \"faskes_1\",\n  \"obatId\": \"obat_1\",\n  \"jumlah\": 1,\n  \"catatan\": \"Ambil sore\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Pesanan saya",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pesanan"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
         }
-      }
+      ]
     },
     {
-      "name": "11. Panduan Siaga - List Kartu Edukasi",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/kartu-siaga?q=demam&urgensi=Semua",
-          "host": ["{{baseUrl}}"],
-          "path": ["kartu-siaga"],
-          "query": [
-            { "key": "q", "value": "demam" },
-            { "key": "urgensi", "value": "Semua" }
+      "name": "Kondisi Jalan & Rute",
+      "item": [
+        {
+          "name": "Cuaca",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kondisi-jalan/cuaca",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kondisi-jalan",
+                "cuaca"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Bahaya aktif",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kondisi-jalan/bahaya",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kondisi-jalan",
+                "bahaya"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Lapor bahaya",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kondisi-jalan/bahaya",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kondisi-jalan",
+                "bahaya"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jenis\": \"Banjir\",\n  \"lokasi\": \"Jl. Pasteur\",\n  \"lat\": -6.894,\n  \"lng\": 107.59,\n  \"ketinggianAirCm\": 30\n}"
+            }
+          }
+        },
+        {
+          "name": "Hitung rute aman",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rute-aman/hitung",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rute-aman",
+                "hitung"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"faskesId\": \"faskes_3\",\n  \"userLat\": -6.8915,\n  \"userLng\": 107.6107\n}"
+            }
+          }
+        },
+        {
+          "name": "Kartu siaga",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kartu-siaga?q=demam",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kartu-siaga"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "demam"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Publik (X-API-Key)",
+      "item": [
+        {
+          "name": "Faskes publik",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{partnerKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/public/faskes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "public",
+                "faskes"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Ringkasan stok",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{partnerKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/public/stok-summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "public",
+                "stok-summary"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Peringatan bahaya",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{partnerKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/public/hazard-alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "public",
+                "hazard-alerts"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Tanpa key → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/public/faskes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "public",
+                "faskes"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ditolak 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
           ]
         }
-      }
+      ]
     },
     {
-      "name": "12. Kelompok Lain - Public Faskes (X-API-Key)",
-      "request": {
-        "method": "GET",
-        "header": [
-          { "key": "X-API-Key", "value": "{{apiKey}}" }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/public/faskes",
-          "host": ["{{baseUrl}}"],
-          "path": ["public", "faskes"]
+      "name": "Integrasi kelompok lain",
+      "item": [
+        {
+          "name": "KKB acara budaya",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/peer/kkb?min_attendance=500",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "peer",
+                "kkb"
+              ],
+              "query": [
+                {
+                  "key": "min_attendance",
+                  "value": "500"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NusaJalur rute terukur",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/peer/matchabaobei?min_kcal=100&max_kcal=300",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "peer",
+                "matchabaobei"
+              ],
+              "query": [
+                {
+                  "key": "min_kcal",
+                  "value": "100"
+                },
+                {
+                  "key": "max_kcal",
+                  "value": "300"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "NusaJalur destinasi sekitar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/peer/matchabaobei/nearby?lat=-6.9175&lon=107.6191&radius_m=1500",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "peer",
+                "matchabaobei",
+                "nearby"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "-6.9175"
+                },
+                {
+                  "key": "lon",
+                  "value": "107.6191"
+                },
+                {
+                  "key": "radius_m",
+                  "value": "1500"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
         }
-      }
-    },
-    {
-      "name": "13. Integrasi Peer - JalanAman",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/peer/jalanaman",
-          "host": ["{{baseUrl}}"],
-          "path": ["peer", "jalanaman"]
-        }
-      }
-    },
-    {
-      "name": "14. Integrasi Peer - SehatDekat",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/peer/sehatdekat",
-          "host": ["{{baseUrl}}"],
-          "path": ["peer", "sehatdekat"]
-        }
-      }
+      ]
     }
   ]
 }
