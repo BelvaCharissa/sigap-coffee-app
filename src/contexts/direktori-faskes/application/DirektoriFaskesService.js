@@ -7,6 +7,11 @@ class DirektoriFaskesService {
     this.faskesList = initialFaskesList.map(item => new Faskes(item));
   }
 
+  /** Ganti isi direktori dengan data dari API (sudah dalam bentuk Faskes). */
+  gantiSemua(list) {
+    this.faskesList = list.map((item) => (item instanceof Faskes ? item : new Faskes(item)));
+  }
+
   getAll() {
     return [...this.faskesList];
   }

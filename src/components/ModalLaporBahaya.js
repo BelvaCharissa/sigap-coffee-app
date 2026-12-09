@@ -1,41 +1,49 @@
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { JenisBahaya } from '../contexts/kondisi-jalan/domain/JenisBahaya';
-import { kondisiJalanService } from '../contexts/kondisi-jalan/application/KondisiJalanService';
 import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
+import { ApiService } from '../services/ApiService';
+import { sinkronkan, LOKASI_PENGGUNA } from '../services/SinkronService';
+import { validasiBahaya } from '../shared/validasi';
 import { space, font } from '../theme/layout';
 import { Sheet, Chips, Field, Button, ErrorNote } from './ui';
 import { dialog } from './Dialog';
 
 export default function ModalLaporBahaya({ visible, onClose, onSuccess }) {
-  const { currentUser, tambahReputasi } = useAuth();
+  const { muatProfil } = useAuth();
   const [jenis, setJenis] = useState(JenisBahaya.BANJIR);
   const [lokasi, setLokasi] = useState('');
   const [tinggi, setTinggi] = useState('');
   const [deskripsi, setDeskripsi] = useState('');
   const [error, setError] = useState('');
+  const [mengirim, setMengirim] = useState(false);
 
-  const kirim = () => {
+  const kirim = async () => {
     setError('');
-    if (!lokasi.trim()) return setError('Isi dulu nama jalan atau lokasinya.');
+    const salah = validasiBahaya({ lokasi, ketinggianAirCm: jenis === JenisBahaya.BANJIR ? tinggi : '' });
+    if (salah) return setError(salah);
+    setMengirim(true);
     try {
-      kondisiJalanService.laporkanBahaya({
+      const res = await ApiService.laporBahaya({
         jenis,
-        lokasiNama: lokasi.trim(),
-        latitude: -6.895,
-        longitude: 107.61,
-        deskripsi,
-        ketinggianAirCm: jenis === JenisBahaya.BANJIR ? tinggi : null,
-        user: currentUser,
+        lokasi: lokasi.trim(),
+        // Aplikasi belum memakai GPS: laporan ditandai di titik asal pengguna (Dago).
+        lat: LOKASI_PENGGUNA.lat,
+        lng: LOKASI_PENGGUNA.lng,
+        deskripsi: deskripsi.trim(),
+        ketinggianAirCm: jenis === JenisBahaya.BANJIR && tinggi !== '' ? Number(tinggi) : null,
       });
+      setLokasi(''); setTinggi(''); setDeskripsi('');
+      await sinkronkan();
+      muatProfil().catch(() => {});
+      onSuccess?.();
+      onClose();
+      dialog.show('Laporan masuk', res.message || 'Makasih sudah mengingatkan yang lain.');
     } catch (err) {
-      return setError(err.message);
+      setError(err.code === 'OFFLINE' || err.code === 'TIMEOUT' ? `${err.message} Laporan belum terkirim, coba lagi.` : err.message);
+    } finally {
+      setMengirim(false);
     }
-    tambahReputasi(3);
-    setLokasi(''); setTinggi(''); setDeskripsi('');
-    onSuccess?.();
-    onClose();
-    dialog.show('Laporan masuk', 'Makasih sudah mengingatkan yang lain.');
   };
 
   return (
@@ -51,7 +59,7 @@ export default function ModalLaporBahaya({ visible, onClose, onSuccess }) {
       ) : null}
       <Field label="Cerita singkat (boleh kosong)" value={deskripsi} onChangeText={setDeskripsi} placeholder="Motor masih bisa lewat atau tidak?" multiline />
       <Text style={font.caption}>Laporan aktif setelah dibenarkan 2 orang (atau 1 mitra), dan hangus kalau 3 jam tidak ada kabar baru.</Text>
-      <Button title="Kirim laporan" onPress={kirim} />
+      <Button title="Kirim laporan" onPress={kirim} loading={mengirim} />
     </Sheet>
   );
 }

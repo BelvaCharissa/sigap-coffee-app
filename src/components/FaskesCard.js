@@ -23,8 +23,13 @@ const STOK = {
 export default function FaskesCard({ faskes, stokInfo, obatName, onPressDetail, onPressRoute }) {
   const stok = STOK[stokInfo?.status] || { tone: 'gray', icon: 'help-circle', text: 'belum ada kabar' };
 
-  const daftar = ketersediaanObatService.getSummaryObatTersedia(faskes.id);
-  const adaHabis = daftar.some((o) => o.jumlah === 0);
+  // Tiga obat dengan laporan terbaru di faskes ini (dihitung dari laporan, bukan angka tetap)
+  const daftar = ketersediaanObatService
+    .getAllStokForFaskes(faskes.id)
+    .filter((o) => o.stokInfo.lastReportedAt)
+    .sort((a, b) => new Date(b.stokInfo.lastReportedAt) - new Date(a.stokInfo.lastReportedAt))
+    .slice(0, 3);
+  const adaHabis = daftar.some((o) => o.stokInfo.status === 'Habis');
 
   return (
     <Card style={styles.card}>
@@ -42,18 +47,21 @@ export default function FaskesCard({ faskes, stokInfo, obatName, onPressDetail, 
       {obatName ? <Tag tone={stok.tone} icon={stok.icon} label={`${obatName.replace(/\s\d.*$/, '')} ${stok.text}`} /> : null}
 
       <View style={styles.stock}>
-        <Text style={styles.stockTitle}>{faskes.isClaimed ? 'Stok dari apoteker' : 'Perkiraan stok'}</Text>
-        {daftar.slice(0, 3).map((o) => (
-          <View key={o.id} style={styles.stockRow}>
-            <Text style={[font.caption, { flex: 1 }]} numberOfLines={1}>{o.nama}</Text>
-            <Text style={[styles.qty, o.jumlah === 0 && { color: colors.danger }]}>
-              {o.jumlah === 0 ? 'Habis' : `${o.jumlah} ${o.satuan}`}
+        <Text style={styles.stockTitle}>{faskes.isClaimed ? 'Laporan stok (ada apoteker pengelola)' : 'Laporan stok dari warga'}</Text>
+        {daftar.length === 0 ? <Text style={font.caption}>Belum ada laporan stok di sini.</Text> : null}
+        {daftar.map(({ obat, stokInfo }) => (
+          <View key={obat.id} style={styles.stockRow}>
+            <Text style={[font.caption, { flex: 1 }]} numberOfLines={1}>{obat.nama}</Text>
+            <Text style={[styles.qty, stokInfo.status === 'Habis' && { color: colors.danger }]}>
+              {stokInfo.status} · {stokInfo.kesegaran.split(' ')[0]}
             </Text>
           </View>
         ))}
-        <Text style={[styles.summary, adaHabis && { color: colors.danger }]}>
-          {adaHabis ? 'Sebagian stok habis' : 'Stok lengkap'}
-        </Text>
+        {daftar.length ? (
+          <Text style={[styles.summary, adaHabis && { color: colors.danger }]}>
+            {adaHabis ? 'Ada obat yang dilaporkan habis' : 'Obat yang dilaporkan masih ada'}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.actions}>

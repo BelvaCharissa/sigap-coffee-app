@@ -7,13 +7,14 @@ import { space, font } from '../theme/layout';
 import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
 import { Screen, Header, Field, Button, ErrorNote } from '../components/ui';
 import { dialog } from '../components/Dialog';
+import { validasiLogin } from '../shared/validasi';
 
 export default function LoginScreen({ navigation }) {
-  const { login, loginAsDemo } = useAuth();
+  const { login, loginDemo } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(null);
   const [error, setError] = useState('');
   const [ingat, setIngat] = useState(true);
 
@@ -21,22 +22,30 @@ export default function LoginScreen({ navigation }) {
 
   const handleLogin = async () => {
     setError('');
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Cek lagi emailnya, formatnya belum pas.');
-    if (password.length < 6) return setError('Kata sandi minimal 6 karakter.');
+    const salah = validasiLogin({ email, password });
+    if (salah) return setError(salah);
 
-    setLoading(true);
+    setLoading('form');
     try {
-      await login(email.trim(), password);
+      await login(email.trim(), password, ingat);
       enter();
     } catch (err) {
       setError(err.message);
-      setLoading(false);
+      setLoading(null);
     }
   };
 
-  const demo = (role) => {
-    loginAsDemo(role);
-    enter();
+  // Masuk dengan akun uji yang benar-benar ada di server (token JWT asli, bukan token palsu).
+  const demo = async (jenis) => {
+    setError('');
+    setLoading(jenis);
+    try {
+      await loginDemo(jenis);
+      enter();
+    } catch (err) {
+      setError(err.message);
+      setLoading(null);
+    }
   };
 
   return (
@@ -75,17 +84,17 @@ export default function LoginScreen({ navigation }) {
             </TouchableOpacity>
           </View>
 
-          <Button title="Masuk" onPress={handleLogin} loading={loading} />
+          <Button title="Masuk" onPress={handleLogin} loading={loading === 'form'} disabled={!!loading} />
 
           <View style={styles.divider}>
             <View style={styles.line} />
-            <Text style={font.caption}>masuk cepat (mode demo)</Text>
+            <Text style={font.caption}>masuk dengan akun uji</Text>
             <View style={styles.line} />
           </View>
 
           <View style={styles.demoRow}>
-            <Button title="Google" icon="logo-google" variant="outline" onPress={() => demo('warga')} style={{ flex: 1 }} />
-            <Button title="Mitra" icon="shield-checkmark-outline" variant="outline" onPress={() => demo('mitra')} style={{ flex: 1 }} />
+            <Button title="Warga" icon="person-outline" variant="outline" loading={loading === 'warga'} disabled={!!loading} onPress={() => demo('warga')} style={{ flex: 1 }} />
+            <Button title="Apoteker" icon="shield-checkmark-outline" variant="outline" loading={loading === 'mitra'} disabled={!!loading} onPress={() => demo('mitra')} style={{ flex: 1 }} />
           </View>
 
           <TouchableOpacity style={styles.switch} onPress={() => navigation.navigate('Register')}>

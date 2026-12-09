@@ -1,10 +1,10 @@
-import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import React, { useEffect } from 'react';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import colors, { gradients } from '../theme/colors';
 
@@ -18,6 +18,10 @@ import KartuSiagaScreen from '../screens/KartuSiagaScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import FaskesDetailScreen from '../screens/FaskesDetailScreen';
 import KartuDetailScreen from '../screens/KartuDetailScreen';
+import JelajahScreen from '../screens/JelajahScreen';
+import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
+import { eventBus } from '../shared/EventBus';
+import { dialog } from '../components/Dialog';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -94,18 +98,44 @@ const styles = StyleSheet.create({
   fabInner: { width: 56, height: 56, borderRadius: 28, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 10.5, fontWeight: '600', color: 'rgba(255,255,255,0.9)' },
   labelActive: { fontWeight: '800', color: colors.textLight },
+  splash: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.background },
+  splashText: { fontSize: 14, fontWeight: '600', color: colors.primaryDark },
 });
 
+const navRef = createNavigationContainerRef();
+
 export default function AppNavigator() {
+  const { memulihkan, isAuthenticated } = useAuth();
+
+  // Token kedaluwarsa / dicabut di server: kembali ke layar masuk.
+  useEffect(
+    () =>
+      eventBus.subscribe('SesiBerakhir', () => {
+        if (navRef.isReady()) navRef.reset({ index: 1, routes: [{ name: 'Landing' }, { name: 'Login' }] });
+        dialog.show('Sesi berakhir', 'Silakan masuk lagi untuk melanjutkan.');
+      }),
+    []
+  );
+
+  if (memulihkan) {
+    return (
+      <View style={styles.splash}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={styles.splashText}>Menyiapkan SIGAP…</Text>
+      </View>
+    );
+  }
+
   return (
-    <NavigationContainer>
-      <Stack.Navigator initialRouteName="Landing" screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+    <NavigationContainer ref={navRef}>
+      <Stack.Navigator initialRouteName={isAuthenticated ? 'MainTabs' : 'Landing'} screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
         <Stack.Screen name="Landing" component={LandingScreen} />
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="MainTabs" component={MainTabNavigator} />
         <Stack.Screen name="FaskesDetail" component={FaskesDetailScreen} />
         <Stack.Screen name="KartuDetail" component={KartuDetailScreen} />
+        <Stack.Screen name="Jelajah" component={JelajahScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

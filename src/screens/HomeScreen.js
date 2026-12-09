@@ -9,11 +9,15 @@ import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
 import { direktoriFaskesService } from '../contexts/direktori-faskes/application/DirektoriFaskesService';
 import { kondisiJalanService } from '../contexts/kondisi-jalan/application/KondisiJalanService';
 import { ApiService } from '../services/ApiService';
+import { sinkronkan, useSinkron } from '../services/SinkronService';
+import { perkayaAcara, warnaLevel } from '../shared/integrasi';
+import { ketersediaanObatService } from '../contexts/ketersediaan-obat/application/KetersediaanObatService';
+import StatusData from '../components/StatusData';
+import { Tag } from '../components/ui';
 import { namaDepan, tanggal, jarak } from '../shared/format';
 import Scene from '../components/Scene';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen, IconButton, Card, SectionTitle, SearchBar } from '../components/ui';
-import { dialog } from '../components/Dialog';
 
 const GEDUNG = { Apotek: 'apotek', Klinik: 'klinik', Puskesmas: 'puskesmas', 'Rumah Sakit': 'rs' };
 
@@ -21,21 +25,19 @@ const MENU = [
   { to: 'Faskes', icon: 'pill', warna: gradients.brand, label: 'Cari obat' },
   { to: 'Rute', icon: 'navigate', warna: gradients.teal, label: 'Rute aman' },
   { to: 'Edukasi', icon: 'book', warna: gradients.gold, label: 'Panduan' },
-  { to: 'Profil', icon: 'bag-handle', warna: gradients.violet, label: 'Pesananku' },
+  { to: 'Jelajah', icon: 'walk', warna: gradients.violet, label: 'Jelajah' },
 ];
 
 export default function HomeScreen({ navigation }) {
   const { currentUser } = useAuth();
   const insets = useSafeAreaInsets();
-  const [weather, setWeather] = useState(kondisiJalanService.getCuacaSnapshot());
+  const sinkron = useSinkron();
+  const weather = kondisiJalanService.getCuacaSnapshot();
   const [events, setEvents] = useState([]);
-  const [eventsLive, setEventsLive] = useState(false);
   const [trails, setTrails] = useState([]);
-  const [trailsLive, setTrailsLive] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
 
-  const faskesList = direktoriFaskesService.getAll();
   const kata = query.trim().toLowerCase();
   const terdekat = direktoriFaskesService
     .search(kata, 'Semua')
@@ -43,30 +45,24 @@ export default function HomeScreen({ navigation }) {
     .slice(0, kata ? 5 : 2);
   const banjir = kondisiJalanService.getBahayaAktif();
 
+  // Pratinjau data dua kelompok lain; detail lengkapnya di layar Jelajah.
   const load = useCallback(async () => {
-    const cuaca = await ApiService.fetchLiveWeather(-6.89, 107.61);
-    if (cuaca) {
-      kondisiJalanService.setCuacaSnapshot(cuaca);
-      setWeather(cuaca);
-    }
-    const res = await ApiService.fetchPeerCulturalEvents({ minAttendance: 500 });
-    setEvents(Array.isArray(res?.data) ? res.data : []);
-    setEventsLive(res?.status === 'Online');
-    const rute = await ApiService.fetchPeerMatcha();
-    setTrails(Array.isArray(rute?.data) ? rute.data : []);
-    setTrailsLive(!!rute?.success);
-  }, []);
-
-  const bukaRute = (t) =>
-    dialog.show(
-      t.title,
-      `${t.description}\n\n${t.city} · ${t.distance_km} km · ${t.est_duration_min} menit\n± ${Number(t.est_steps || 0).toLocaleString('id-ID')} langkah · ± ${t.est_kcal} kkal\n${t.waypoints_count} titik singgah · ${t.difficulty}\n\nData rute dari NusaJalur (kelompok matchabaobei).`
-    );
+    const [acara, jalan] = await Promise.all([ApiService.siagaAcara({ minAttendance: 500 }), ApiService.jelajahSehat()]);
+    const lokal = {
+      faskes: direktoriFaskesService.getAll(),
+      statusStok: (fId, oId) => ketersediaanObatService.getStokFaskes(fId, oId).status,
+      bahaya: kondisiJalanService.getBahayaAktif(),
+      cuaca: kondisiJalanService.getCuacaSnapshot(),
+    };
+    setEvents(acara.acara.slice(0, 5).map((e) => perkayaAcara(e, lokal)));
+    setTrails(jalan.jalur.slice(0, 5));
+  }, [sinkron.waktu]);
 
   useEffect(() => { load(); }, [load]);
 
   const onRefresh = async () => {
     setRefreshing(true);
+    await sinkronkan();
     await load();
     setRefreshing(false);
   };
@@ -85,7 +81,7 @@ export default function HomeScreen({ navigation }) {
               <Art name="akun" size={46} shadow={false} />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
-              <Text style={styles.halo}>Halo, {namaDepan(currentUser?.nama)}</Text>
+              <Text style={styles.halo}>Halo{currentUser?.nama ? `, ${namaDepan(currentUser.nama)}` : ''}</Text>
               <View style={styles.location}>
                 <Icon name="location-sharp" size={14} color={colors.textLight} />
                 <Text style={styles.locationText}>Dago, Bandung</Text>
@@ -100,10 +96,11 @@ export default function HomeScreen({ navigation }) {
         <View style={styles.content}>
           {!kata ? (
             <>
+              <StatusData {...sinkron} onCobaLagi={sinkron.muatUlang} />
               <Card style={styles.weather} onPress={() => navigation.navigate('Rute')}>
                 <Art name={weather.curahHujanMm > 0.1 ? 'hujan' : 'cerah'} size={44} shadow={false} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.weatherTitle}>{weather.kondisi}, {Math.round(weather.suhu)}°C</Text>
+                  <Text style={styles.weatherTitle}>{weather.kondisi}{weather.suhu != null ? `, ${Math.round(weather.suhu)}°C` : ''}</Text>
                   <Text style={[styles.warn, !banjir.length && { color: colors.primary }]}>
                     {banjir.length ? `${banjir.length} titik genangan di sekitar` : 'Jalan aman, belum ada genangan'}
                   </Text>
@@ -124,40 +121,36 @@ export default function HomeScreen({ navigation }) {
 
               {events.length ? (
                 <View style={{ gap: space.md }}>
-                  <SectionTitle title="Acara budaya" />
+                  <SectionTitle title="Siaga acara budaya" action="Lihat semua" onAction={() => navigation.navigate('Jelajah', { tab: 'acara' })} />
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     style={styles.bleed}
                     contentContainerStyle={styles.events}
                   >
-                    {events.map((e) => {
-                      const dekat = ApiService.findNearestApotekForEvent(e, faskesList);
-                      return (
-                        <Card
-                          key={e.id}
-                          style={styles.event}
-                          onPress={() => navigation.navigate('Rute', { targetFaskes: dekat, fromEvent: e })}
-                        >
-                          <Scene height={86} />
-                          <View style={styles.eventBody}>
-                            <Text style={styles.eventTitle} numberOfLines={1}>{e.nama}</Text>
-                            <Text style={styles.eventDate}>{tanggal(e.tanggal)} · {e.waktu}</Text>
-                            <Text style={font.caption} numberOfLines={1}>{e.lokasi}</Text>
-                            {e.estimasi_pengunjung ? (
-                              <Text style={font.caption}>± {e.estimasi_pengunjung.toLocaleString('id-ID')} pengunjung</Text>
-                            ) : null}
-                          </View>
-                        </Card>
-                      );
-                    })}
+                    {events.map((e) => (
+                      <Card key={e.id} style={styles.event} onPress={() => navigation.navigate('Jelajah', { tab: 'acara' })}>
+                        <Scene height={70} />
+                        <View style={styles.eventBody}>
+                          <Text style={styles.eventTitle} numberOfLines={1}>{e.nama}</Text>
+                          <Text style={styles.eventDate}>{tanggal(e.tanggal)}</Text>
+                          <Text style={font.caption} numberOfLines={1}>{e.lokasi}</Text>
+                          {e.kesiapan ? (
+                            <View style={styles.kesiapan}>
+                              <Tag label={`Kesiapan ${e.kesiapan.level}`} tone={warnaLevel(e.kesiapan.level)} />
+                              {e.faskesTerdekat?.[0] ? <Text style={font.caption} numberOfLines={1}>Faskes {jarak(e.faskesTerdekat[0].jarakKm)}</Text> : null}
+                            </View>
+                          ) : null}
+                        </View>
+                      </Card>
+                    ))}
                   </ScrollView>
                 </View>
               ) : null}
 
               {trails.length ? (
                 <View style={{ gap: space.md }}>
-                  <SectionTitle title="Jalan sehat sambil wisata" />
+                  <SectionTitle title="Jalan sehat sambil wisata" action="Lihat semua" onAction={() => navigation.navigate('Jelajah', { tab: 'jalan' })} />
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -165,13 +158,13 @@ export default function HomeScreen({ navigation }) {
                     contentContainerStyle={styles.events}
                   >
                     {trails.map((t) => (
-                      <Card key={t.trail_id} style={styles.trail} onPress={() => bukaRute(t)}>
-                        <Text style={styles.eventTitle} numberOfLines={1}>{t.title}</Text>
-                        <Text style={font.caption} numberOfLines={1}>{t.theme} · {t.city}</Text>
+                      <Card key={t.id} style={styles.trail} onPress={() => navigation.navigate('Jelajah', { tab: 'jalan' })}>
+                        <Text style={styles.eventTitle} numberOfLines={1}>{t.judul}</Text>
+                        <Text style={font.caption} numberOfLines={1}>{[t.tema, t.kota].filter(Boolean).join(' · ')}</Text>
                         <View style={styles.angka}>
-                          <Angka icon="footsteps" nilai={Number(t.est_steps || 0).toLocaleString('id-ID')} satuan="langkah" />
-                          <Angka icon="flame" nilai={t.est_kcal} satuan="kkal" />
-                          <Angka icon="time" nilai={t.est_duration_min} satuan="menit" />
+                          <Angka icon="footsteps" nilai={Number(t.langkah || 0).toLocaleString('id-ID')} satuan="langkah" />
+                          <Angka icon="flame" nilai={t.kkal ?? '–'} satuan="kkal" />
+                          <Angka icon="time" nilai={t.durasiMenit ?? '–'} satuan="menit" />
                         </View>
                       </Card>
                     ))}
@@ -233,6 +226,7 @@ const styles = StyleSheet.create({
   events: { gap: space.md, paddingHorizontal: space.xl, paddingBottom: space.xs },
   event: { width: 250, padding: 0, overflow: 'hidden' },
   eventBody: { padding: space.md, gap: 2 },
+  kesiapan: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 4 },
   eventTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
   eventDate: { fontSize: 12, fontWeight: '700', color: colors.primaryDark },
   trail: { width: 230, padding: space.md, gap: 2 },

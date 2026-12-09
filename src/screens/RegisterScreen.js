@@ -5,6 +5,7 @@ import colors from '../theme/colors';
 import { space, radius, font } from '../theme/layout';
 import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
 import { Screen, Header, Field, Button, ErrorNote } from '../components/ui';
+import { validasiDaftar } from '../shared/validasi';
 
 const ROLES = [
   { key: 'Warga', icon: 'person-outline', title: 'Warga', desc: 'Cari obat & lapor kondisi' },
@@ -21,10 +22,8 @@ export default function RegisterScreen({ navigation }) {
   const handleRegister = async () => {
     setError('');
     const { nama, email, password, ulangi, role } = form;
-    if (!nama.trim()) return setError('Namamu belum diisi.');
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Cek lagi emailnya, formatnya belum pas.');
-    if (password.length < 6) return setError('Kata sandi minimal 6 karakter.');
-    if (password !== ulangi) return setError('Dua kata sandinya belum sama.');
+    const salah = validasiDaftar({ nama, email, password, ulangi });
+    if (salah) return setError(salah);
 
     setLoading(true);
     try {

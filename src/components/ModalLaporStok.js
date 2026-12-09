@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text } from 'react-native';
 import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
-import { ketersediaanObatService } from '../contexts/ketersediaan-obat/application/KetersediaanObatService';
+import { ApiService } from '../services/ApiService';
+import { sinkronkan } from '../services/SinkronService';
 import { space, font } from '../theme/layout';
 import { Sheet, Chips, Field, Button, ErrorNote } from './ui';
 import { dialog } from './Dialog';
@@ -13,33 +14,32 @@ const STATUS = [
 ];
 
 export default function ModalLaporStok({ visible, onClose, faskes, obat, onSuccess }) {
-  const { currentUser, tambahReputasi } = useAuth();
+  const { currentUser, muatProfil } = useAuth();
   const [status, setStatus] = useState('Ada');
   const [catatan, setCatatan] = useState('');
   const [error, setError] = useState('');
+  const [mengirim, setMengirim] = useState(false);
 
   useEffect(() => {
     if (visible) { setStatus('Ada'); setCatatan(''); setError(''); }
   }, [visible]);
 
-  const kirim = () => {
+  const kirim = async () => {
+    setError('');
+    setMengirim(true);
     try {
-      ketersediaanObatService.laporkanStok({
-        faskesId: faskes.id,
-        obatId: obat.id,
-        userId: currentUser.id,
-        userName: currentUser.nama,
-        role: currentUser.role,
-        status,
-        catatan,
-      });
+      const res = await ApiService.laporStok({ faskesId: faskes.id, obatId: obat.id, status, catatan: catatan.trim() });
+      await sinkronkan();
+      muatProfil().catch(() => {});
+      onSuccess?.();
+      onClose();
+      dialog.show('Makasih infonya!', `Status ${obat.nama} sekarang: ${res.statusTerbaru?.status ?? status}.`);
     } catch (err) {
-      return setError('Kamu baru saja melaporkan obat ini. Coba lagi sejam lagi, ya.');
+      // 429 = invariant 1 laporan per obat per faskes per jam, pesannya dari server
+      setError(err.code === 'OFFLINE' || err.code === 'TIMEOUT' ? `${err.message} Laporan belum terkirim.` : err.message);
+    } finally {
+      setMengirim(false);
     }
-    tambahReputasi(2);
-    onSuccess?.();
-    onClose();
-    dialog.show('Makasih infonya!', `Status ${obat.nama} sudah diperbarui.`);
   };
 
   return (
@@ -52,7 +52,7 @@ export default function ModalLaporStok({ visible, onClose, faskes, obat, onSucce
         <Chips options={STATUS} value={status} onChange={setStatus} />
       </View>
       <Field label="Catatan (boleh kosong)" value={catatan} onChangeText={setCatatan} placeholder="Misal: tinggal sedikit" multiline />
-      <Button title="Kirim laporan" onPress={kirim} />
+      <Button title="Kirim laporan" onPress={kirim} loading={mengirim} />
     </Sheet>
   );
 }

@@ -68,6 +68,11 @@ class KondisiJalanService {
     };
   }
 
+  /** Ganti daftar bahaya dengan data API. */
+  gantiBahaya(list) {
+    this.bahayaList = list.map((b) => (b instanceof BahayaJalan ? b : new BahayaJalan(b)));
+  }
+
   getAllBahaya() {
     // Periksa status kedaluwarsa sebelum return
     this.bahayaList.forEach(b => b.periksaStatusAktif());

@@ -11,6 +11,9 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://coffee.stei.fun/api"
       }
     },
     "production": {
@@ -18,7 +21,7 @@
         "buildType": "apk"
       },
       "env": {
-        "API_BASE_URL": "https://sigap.stei.fun/api"
+        "EXPO_PUBLIC_API_URL": "https://coffee.stei.fun/api"
       }
     }
   },

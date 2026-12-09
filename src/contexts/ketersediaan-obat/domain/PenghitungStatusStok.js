@@ -30,7 +30,9 @@ export class PenghitungStatusStok {
     );
 
     // Cek laporan mitra terverifikasi terbaru
-    const mitraReport = sorted.find(r => r.role === 'Mitra' || r.isMitra);
+    // Data API membawa isVerifiedMitra (mitra pengelola faskes ini); data lama memakai role.
+    const terverifikasi = (r) => (r.isVerifiedMitra !== undefined ? r.isVerifiedMitra === true : r.role === 'Mitra' || r.isMitra);
+    const mitraReport = sorted.find(terverifikasi);
     const newestReport = sorted[0];
 
     const effectiveReport = mitraReport || newestReport;
@@ -59,7 +61,7 @@ export class PenghitungStatusStok {
 
     // Hitung skor kepercayaan (0 - 100)
     let skorKepercayaan = 50;
-    if (effectiveReport.role === 'Mitra' || effectiveReport.isMitra) {
+    if (terverifikasi(effectiveReport)) {
       skorKepercayaan = 98;
     } else {
       skorKepercayaan = kesegaran === Kesegaran.SEGAR ? 85 : 45;
@@ -72,7 +74,7 @@ export class PenghitungStatusStok {
       hasConflict,
       skorKepercayaan: Math.max(10, Math.min(100, skorKepercayaan)),
       lastReportedAt: effectiveReport.timestamp,
-      reportedByRole: effectiveReport.role || (effectiveReport.isMitra ? 'Mitra' : 'Warga'),
+      reportedByRole: terverifikasi(effectiveReport) ? 'Mitra' : effectiveReport.role || 'Warga',
     };
   }
 }

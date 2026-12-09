@@ -14,6 +14,11 @@ import { CheckCircle } from 'phosphor-react-native/src/icons/CheckCircle';
 import { CheckSquare } from 'phosphor-react-native/src/icons/CheckSquare';
 import { CircleIcon as Circle } from 'phosphor-react-native/src/icons/Circle';
 import { Clock } from 'phosphor-react-native/src/icons/Clock';
+import { CloudCheck } from 'phosphor-react-native/src/icons/CloudCheck';
+import { CloudSlash } from 'phosphor-react-native/src/icons/CloudSlash';
+import { MaskHappy } from 'phosphor-react-native/src/icons/MaskHappy';
+import { PersonSimpleWalk } from 'phosphor-react-native/src/icons/PersonSimpleWalk';
+import { Users } from 'phosphor-react-native/src/icons/Users';
 import { CloudRain } from 'phosphor-react-native/src/icons/CloudRain';
 import { CloudSun } from 'phosphor-react-native/src/icons/CloudSun';
 import { Cpu } from 'phosphor-react-native/src/icons/Cpu';
@@ -65,6 +70,7 @@ const MAP = {
   eye: Eye, 'eye-off': EyeSlash, checkbox: CheckSquare, square: Square, 'logo-google': GoogleLogo,
   'bag-handle': Bag, star: Star, server: HardDrives, 'git-network': Graph, 'document-text': FileText,
   footsteps: Footprints, flame: Fire,
+  'cloud-done': CloudCheck, 'cloud-offline': CloudSlash, acara: MaskHappy, walk: PersonSimpleWalk, people: Users,
 };
 
 const BOLD = ['add', 'remove', 'close', 'arrow-back', 'chevron-forward', 'chevron-up', 'chevron-down', 'logo-google', 'search'];

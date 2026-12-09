@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Linking } from 'react-native';
 import Icon from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,6 +7,8 @@ import { space, radius, font } from '../theme/layout';
 import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
 import { pesananService } from '../contexts/ketersediaan-obat/application/PesananService';
 import { ketersediaanObatService } from '../contexts/ketersediaan-obat/application/KetersediaanObatService';
+import { useSinkron } from '../services/SinkronService';
+import StatusData from '../components/StatusData';
 import { direktoriFaskesService } from '../contexts/direktori-faskes/application/DirektoriFaskesService';
 import { ApiService } from '../services/ApiService';
 import { Screen, Header, Card, Button, Tag } from '../components/ui';
@@ -15,34 +17,42 @@ import { dialog } from '../components/Dialog';
 const PERAN = { Warga: 'Warga', Mitra: 'Apoteker', Admin: 'Admin' };
 
 export default function ProfileScreen({ navigation }) {
-  const { currentUser, switchRole, logout, semuaKlaim, setujuiKlaim, tolakKlaim } = useAuth();
+  const { currentUser, isAuthenticated, logout, semuaKlaim, muatKlaim, putuskanKlaim } = useAuth();
+  const sinkron = useSinkron();
   const [busy, setBusy] = useState(null);
   const pesanan = pesananService.getPesananByPembeli(currentUser?.id).length;
+
+  useEffect(() => {
+    if (currentUser?.role === 'Admin' || currentUser?.role === 'Mitra') muatKlaim().catch(() => {});
+  }, [currentUser?.role]);
   const inisial = (currentUser?.nama || '?').split(' ').map((n) => n[0]).slice(0, 2).join('');
 
   const run = (key, task) => async () => {
     setBusy(key);
-    await task();
-    setBusy(null);
+    try {
+      await task();
+    } catch (err) {
+      dialog.show('Belum berhasil', err.message);
+    } finally {
+      setBusy(null);
+    }
   };
 
   const cekServer = run('server', async () => {
     const res = await ApiService.checkHealth();
     dialog.show(
       res.isLive ? 'Server tersambung' : 'Server tidak tersambung',
-      `${ApiService.getBaseUrl()}\n${res.isLive ? 'Semua baik.' : 'Aplikasi sedang memakai data di HP.'}`
+      `${ApiService.getBaseUrl()}\n${res.isLive ? `Online, ${res.data.penyimpanan?.faskes ?? '-'} faskes, ${res.data.penyimpanan?.laporanStok ?? '-'} laporan stok.` : `${res.pesan}\nAplikasi memakai data tersimpan di HP.`}`
     );
   });
 
   const cekIntegrasi = run('peer', async () => {
-    const kkb = await ApiService.fetchPeerCulturalEvents({ minAttendance: 500 });
-    const trip = await ApiService.fetchUserTrips();
-    const matcha = await ApiService.fetchPeerMatcha();
-    const data = trip.data || trip;
-    const live = kkb.status === 'Online';
+    const [acara, jalan] = await Promise.all([ApiService.siagaAcara(), ApiService.jelajahSehat()]);
+    const baris = (nama, r, n, satuan) =>
+      `${nama}: ${r.sumber}${r.lewat ? ` lewat ${r.lewat}` : ''}, ${n} ${satuan}${r.cachedAt ? ` (cache ${new Date(r.cachedAt).toLocaleString('id-ID')})` : ''}${r.sumber !== 'Online' && r.pesan ? `\n  ${r.pesan}` : ''}`;
     dialog.show(
-      'Data kelompok lain',
-      `matchabaobei: ${matcha.status}, ${matcha.data?.length || 0} rute jalan${matcha.success ? '.' : ' (data contoh).'}\n\n${ApiService.getKkbSubdomain()}.stei.fun\n${kkb.data?.length || 0} acara ditampilkan${live ? '.' : ' (data contoh).'}\n\nPanduan jalan: ${data.total_steps} langkah, ${data.total_distance_meter} m, ${data.total_duration_minutes} menit.`
+      'Status integrasi kelompok lain',
+      `${baris('KKB (ciciclaypot)', acara, acara.acara.length, 'acara')}\n\n${baris('NusaJalur (matchabaobei)', jalan, jalan.jalur.length, 'rute')}\n\nLayanan integrasi: ${ApiService.getIntegrasiUrl() || 'belum diatur (EXPO_PUBLIC_INTEGRATION_URL)'}`
     );
   });
 
@@ -58,13 +68,10 @@ export default function ProfileScreen({ navigation }) {
     );
   };
 
-  const berikutnya = { Warga: 'mitra', Mitra: 'admin', Admin: 'warga' }[currentUser?.role] || 'mitra';
-
-  const setujui = (k) => {
-    setujuiKlaim(k.id);
-    const faskes = direktoriFaskesService.getById(k.faskesId);
-    if (faskes) faskes.isClaimed = true;
-  };
+  const putuskan = (k, setuju) => run(k.id, async () => {
+    const hasil = await putuskanKlaim(k.id, setuju);
+    dialog.show(setuju ? 'Klaim disetujui' : 'Klaim ditolak', `${hasil.faskesNama} · ${hasil.userNama}`);
+  })();
 
   const keluar = () =>
     dialog.show('Mau keluar?', 'Kamu bisa masuk lagi kapan saja.', [
@@ -72,8 +79,8 @@ export default function ProfileScreen({ navigation }) {
       {
         text: 'Keluar',
         style: 'destructive',
-        onPress: () => {
-          logout();
+        onPress: async () => {
+          await logout();
           navigation.getParent()?.reset({ index: 0, routes: [{ name: 'Landing' }] });
         },
       },
@@ -86,7 +93,7 @@ export default function ProfileScreen({ navigation }) {
         <View style={styles.hero}>
           <View style={styles.avatar}><Text style={styles.initial}>{inisial}</Text></View>
           <View style={{ flex: 1, gap: space.xs }}>
-            <Text style={styles.name}>{currentUser?.nama}</Text>
+            <Text style={styles.name}>{currentUser?.nama || 'Tamu'}</Text>
             <Text style={font.caption}>{currentUser?.email}</Text>
             {currentUser?.nim ? <Text style={font.caption}>NIM {currentUser.nim}</Text> : null}
             <Tag label={PERAN[currentUser?.role] || 'Warga'} />
@@ -98,29 +105,28 @@ export default function ProfileScreen({ navigation }) {
           <Stat tint={gradients.blue} icon="bag-handle-outline" label="Pesanan obat" value={pesanan} />
         </View>
 
+        <StatusData {...sinkron} onCobaLagi={sinkron.muatUlang} />
+
         <Card style={styles.menu}>
-          <Menu
-            icon="swap-horizontal-outline"
-            title={`Ganti peran ke ${{ warga: 'warga', mitra: 'apoteker', admin: 'admin' }[berikutnya]}`}
-            onPress={() => switchRole(berikutnya)}
-          />
+          <Menu icon="walk-outline" title="Jelajah: acara budaya & jalan sehat" onPress={() => navigation.navigate('Jelajah')} />
           <Menu icon="time-outline" title="Riwayat laporan stok" onPress={riwayat} />
           <Menu icon="medkit-outline" title="Cari obat" onPress={() => navigation.navigate('Faskes')} />
           <Menu icon="book-outline" title="Panduan sakit" onPress={() => navigation.navigate('Edukasi')} last />
         </Card>
 
-        {currentUser?.role === 'Admin' ? (
+        {currentUser?.role === 'Admin' || currentUser?.role === 'Mitra' ? (
           <>
-            <Text style={font.label}>Klaim apotek</Text>
+            <Text style={font.label}>{currentUser.role === 'Admin' ? 'Klaim apotek (perlu diputuskan admin)' : 'Klaim apotek saya'}</Text>
+            {semuaKlaim.length === 0 ? <Text style={font.caption}>Belum ada klaim.</Text> : null}
             {semuaKlaim.map((k) => (
               <Card key={k.id} style={{ gap: space.sm }}>
-                <Text style={styles.menuText}>{k.namaFaskes}</Text>
-                <Text style={font.caption}>{k.pemohonNama} · {k.tanggal}</Text>
+                <Text style={styles.menuText}>{k.faskesNama}</Text>
+                <Text style={font.caption}>{k.userNama} · {new Date(k.tanggalPengajuan).toLocaleDateString('id-ID')}</Text>
                 <Tag label={k.status} tone={k.status === 'Disetujui' ? 'green' : k.status === 'Ditolak' ? 'red' : 'amber'} />
-                {k.status.startsWith('Menunggu') ? (
+                {currentUser.role === 'Admin' && k.status === 'Diajukan' ? (
                   <View style={styles.stats}>
-                    <Button title="Tolak" variant="outline" size="sm" onPress={() => tolakKlaim(k.id)} style={{ flex: 1 }} />
-                    <Button title="Setujui" size="sm" onPress={() => setujui(k)} style={{ flex: 1 }} />
+                    <Button title="Tolak" variant="outline" size="sm" loading={busy === k.id} onPress={() => putuskan(k, false)} style={{ flex: 1 }} />
+                    <Button title="Setujui" size="sm" loading={busy === k.id} onPress={() => putuskan(k, true)} style={{ flex: 1 }} />
                   </View>
                 ) : null}
               </Card>
@@ -135,7 +141,11 @@ export default function ProfileScreen({ navigation }) {
           <Menu icon="document-text-outline" title="Buka dokumentasi API" onPress={() => Linking.openURL(`${ApiService.getBaseUrl()}/docs`)} last />
         </Card>
 
-        <Button title="Keluar" variant="outline" onPress={keluar} />
+        {isAuthenticated ? (
+          <Button title="Keluar" variant="outline" onPress={keluar} />
+        ) : (
+          <Button title="Masuk / daftar" onPress={() => navigation.navigate('Login')} />
+        )}
       </ScrollView>
     </Screen>
   );

@@ -1,7 +1,8 @@
 // Format angka & tanggal supaya enak dibaca.
 export const rupiah = (n) => `Rp${Number(n || 0).toLocaleString('id-ID')}`;
 
-const HARGA = { obat_1: 18000, obat_3: 8000 };
+// Perkiraan harga, sama dengan tabel di backend (routes/pesanan.routes.js).
+const HARGA = { obat_1: 18000, obat_2: 25000, obat_3: 8000, obat_4: 22000, obat_5: 15000, obat_6: 12000, obat_7: 30000 };
 export const hargaObat = (obatId) => HARGA[obatId] || 15000;
 
 export const tanggal = (iso) => {

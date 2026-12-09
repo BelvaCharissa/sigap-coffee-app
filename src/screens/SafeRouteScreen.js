@@ -6,25 +6,27 @@ import { space, radius, font } from '../theme/layout';
 import { ruteAmanService } from '../contexts/rute-aman/application/RuteAmanService';
 import { kondisiJalanService } from '../contexts/kondisi-jalan/application/KondisiJalanService';
 import { direktoriFaskesService } from '../contexts/direktori-faskes/application/DirektoriFaskesService';
-import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
 import { ApiService } from '../services/ApiService';
+import { sinkronkan, useSinkron, LOKASI_PENGGUNA } from '../services/SinkronService';
+import { useAuth, perluLogin } from '../contexts/akun-mitra/application/AuthContext';
+import { normalisasiAcara } from '../shared/integrasi';
 import { jarak } from '../shared/format';
 import ModalLaporBahaya from '../components/ModalLaporBahaya';
 import { Screen, Header, IconButton, Card, Button, Tag, Chips, SectionTitle } from '../components/ui';
 import { dialog } from '../components/Dialog';
 
 export default function SafeRouteScreen({ route, navigation }) {
-  const { currentUser } = useAuth();
+  const auth = useAuth();
+  useSinkron(); // render ulang saat data bahaya/cuaca baru masuk
   const allFaskes = direktoriFaskesService.getAll();
   const [faskesId, setFaskesId] = useState(route?.params?.targetFaskes?.id || allFaskes[0].id);
   const [event, setEvent] = useState(route?.params?.fromEvent || null);
   const [pilihan, setPilihan] = useState('opsiTeraman');
-  const [steps, setSteps] = useState([]);
-  const [showSteps, setShowSteps] = useState(false);
+  const [hasilServer, setHasilServer] = useState(null);
   const [lapor, setLapor] = useState(false);
   const [events, setEvents] = useState([]);
   const [showHambatan, setShowHambatan] = useState(false);
-  const [muat, setMuat] = useState(0);
+  const [mengirim, setMengirim] = useState(null);
   const [, refresh] = useReducer((n) => n + 1, 0);
 
   // Tab ini tetap hidup, jadi ikuti tujuan baru setiap kali dibuka dari layar lain.
@@ -34,28 +36,48 @@ export default function SafeRouteScreen({ route, navigation }) {
   }, [route?.params]);
 
   const faskes = allFaskes.find((f) => f.id === faskesId) || allFaskes[0];
-  const rencana = ruteAmanService.hitungRuteKeFaskes(faskes);
+  // Utama: domain service PenilaiKeamananRute di server. Bila server tidak terjangkau, hitung di HP
+  // dengan domain service yang sama atas data bahaya & cuaca terakhir yang tersinkron.
+  const rencanaLokal = ruteAmanService.hitungRuteKeFaskes(faskes);
+  const rencana = hasilServer?.faskesId === faskes.id ? hasilServer.rencana : rencanaLokal;
+  const dariServer = hasilServer?.faskesId === faskes.id;
   const aktif = rencana[pilihan];
   const bahaya = kondisiJalanService.getAllBahaya();
   const aman = aktif.skorAman >= 65;
 
   useEffect(() => {
-    let alive = true;
-    ApiService.fetchUserTrips({ apotek: faskes, event: event || undefined }).then((res) => {
-      if (alive) setSteps(res?.steps || res?.data?.steps || []);
-    });
-    return () => { alive = false; };
-  }, [faskesId, event, muat]);
+    let hidup = true;
+    const asal = event?.latitude != null ? { userLat: event.latitude, userLng: event.longitude } : { userLat: LOKASI_PENGGUNA.lat, userLng: LOKASI_PENGGUNA.lng };
+    ApiService.hitungRute({ faskesId: faskes.id, ...asal })
+      .then((d) => {
+        if (!hidup) return;
+        const ubah = (o, via) => ({ ...o, via, skorAman: o.skorAman, jarakKm: o.jarakKm, estimasiMenit: o.estimasiMenit });
+        setHasilServer({
+          faskesId: faskes.id,
+          rencana: {
+            opsiTercepat: ubah(d.opsiRute.tercepat, d.opsiRute.tercepat.label),
+            opsiTeraman: ubah(d.opsiRute.teraman, d.opsiRute.teraman.label),
+            semuaBerisiko: d.isSemuaOpsiBerisiko,
+            rekomendasi: d.rekomendasiTindakan,
+          },
+        });
+      })
+      .catch(() => hidup && setHasilServer(null));
+    return () => { hidup = false; };
+  }, [faskes.id, event?.id]);
 
   useEffect(() => {
-    ApiService.fetchPeerCulturalEvents({ minAttendance: 500 }).then((res) => setEvents(res?.data || []));
+    ApiService.siagaAcara({ minAttendance: 500 }).then((res) => setEvents(res.acara.map(normalisasiAcara)));
   }, []);
 
-  // Pindah titik berangkat ke acara berikutnya, sekalian pilih faskes terdekat dari sana.
+  // Pindah titik berangkat ke acara KKB berikutnya, sekalian pilih faskes terdekat dari sana.
   const gantiAcara = () => {
     const next = events[(events.findIndex((e) => e.id === event?.id) + 1) % events.length];
     setEvent(next);
-    const dekat = ApiService.findNearestApotekForEvent(next, allFaskes);
+    if (next?.latitude == null) return;
+    const dekat = [...allFaskes].sort(
+      (x, y) => Math.hypot(x.latitude - next.latitude, x.longitude - next.longitude) - Math.hypot(y.latitude - next.latitude, y.longitude - next.longitude)
+    )[0];
     if (dekat) setFaskesId(dekat.id);
   };
 
@@ -73,14 +95,23 @@ export default function SafeRouteScreen({ route, navigation }) {
     else dialog.show('Nomornya belum ada', `Kami belum punya nomor telepon ${faskes.nama}.`);
   };
 
-  const benarkan = (id) => {
+  const benarkan = async (id) => {
+    if (!perluLogin(auth, dialog, navigation, 'membenarkan laporan')) return;
+    setMengirim(id);
     try {
-      kondisiJalanService.konfirmasiBahaya(id, currentUser);
+      await ApiService.konfirmasiBahaya(id);
+      await sinkronkan();
       refresh();
       dialog.show('Makasih!', 'Laporanmu membantu orang lain yang mau lewat.');
     } catch (err) {
       dialog.show('Belum bisa', err.message);
+    } finally {
+      setMengirim(null);
     }
+  };
+
+  const bukaLapor = () => {
+    if (perluLogin(auth, dialog, navigation, 'melaporkan kondisi jalan')) setLapor(true);
   };
 
   return (
@@ -122,7 +153,7 @@ export default function SafeRouteScreen({ route, navigation }) {
             <View style={styles.between}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.eta}>{aktif.estimasiMenit} menit</Text>
-                <Text style={font.caption}>{jarak(aktif.jarakKm)} · {event ? `dari ${event.nama}` : 'dari lokasimu'}</Text>
+                <Text style={font.caption}>{jarak(aktif.jarakKm)} · {event ? `dari ${event.nama}` : 'dari Dago (titik asal)'}</Text>
               </View>
               <Tag tone={aman ? 'green' : 'red'} label={aman ? 'Aman dilewati' : 'Ada genangan'} />
             </View>
@@ -166,31 +197,11 @@ export default function SafeRouteScreen({ route, navigation }) {
               </Card>
             );
           })}
-          {rencana.semuaBerisiko ? <Text style={styles.warn}>Dua-duanya berisiko. Telepon dulu sebelum berangkat.</Text> : null}
+          {rencana.semuaBerisiko ? <Text style={styles.warn}>{rencana.rekomendasi || 'Dua-duanya berisiko. Telepon dulu sebelum berangkat.'}</Text> : null}
 
-          {steps.length ? (
-            <Card style={{ gap: space.md }}>
-              <TouchableOpacity style={styles.between} onPress={() => setShowSteps(!showSteps)}>
-                <Text style={[font.heading, { flex: 1 }]}>Panduan jalan kaki ({steps.length} langkah)</Text>
-                <Icon name={showSteps ? 'chevron-up' : 'chevron-down'} size={20} color={colors.primary} />
-              </TouchableOpacity>
-              {showSteps ? (
-                <>
-                  {steps.map((s) => (
-                    <View key={s.step_number} style={styles.stepRow}>
-                      <View style={styles.stepNum}><Text style={styles.stepNumText}>{s.step_number}</Text></View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={font.body}>{s.instruksi}</Text>
-                        <Text style={font.caption}>{s.jarak_meter} m</Text>
-                        {s.catatan_keamanan || s.catatan ? <Text style={styles.tip}>{s.catatan_keamanan || s.catatan}</Text> : null}
-                      </View>
-                    </View>
-                  ))}
-                  <Button title="Muat ulang panduan" icon="refresh" variant="soft" size="sm" onPress={() => setMuat((n) => n + 1)} />
-                </>
-              ) : null}
-            </Card>
-          ) : null}
+          <Text style={font.caption}>
+            {dariServer ? 'Skor dihitung server SIGAP dari laporan bahaya & cuaca terkini.' : 'Server tidak terjangkau: skor dihitung di HP dari data terakhir yang tersimpan.'}
+          </Text>
 
           <Card onPress={() => setShowHambatan(!showHambatan)} style={styles.between}>
             <Text style={[font.heading, { flex: 1 }]}>Hambatan di jalan ({bahaya.length})</Text>
@@ -208,10 +219,10 @@ export default function SafeRouteScreen({ route, navigation }) {
               </View>
               <Text style={styles.destName}>{b.lokasiNama}</Text>
               {b.deskripsi ? <Text style={font.body}>{b.deskripsi}</Text> : null}
-              <Button title="Saya juga lihat" variant="outline" size="sm" onPress={() => benarkan(b.id)} />
+              <Button title="Saya juga lihat" variant="outline" size="sm" loading={mengirim === b.id} onPress={() => benarkan(b.id)} />
             </Card>
           ))}
-          <Button title="Lapor kondisi jalan" icon="add" onPress={() => setLapor(true)} />
+          <Button title="Lapor kondisi jalan" icon="add" onPress={bukaLapor} />
         </View>
       </ScrollView>
       <ModalLaporBahaya visible={lapor} onClose={() => setLapor(false)} onSuccess={refresh} />

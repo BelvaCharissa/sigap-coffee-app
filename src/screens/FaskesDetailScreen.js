@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'r
 import Icon from '../components/Icon';
 import colors from '../theme/colors';
 import { space, radius, font } from '../theme/layout';
-import { useAuth } from '../contexts/akun-mitra/application/AuthContext';
+import { useAuth, perluLogin } from '../contexts/akun-mitra/application/AuthContext';
+import { useSinkron } from '../services/SinkronService';
 import { direktoriFaskesService } from '../contexts/direktori-faskes/application/DirektoriFaskesService';
 import { ketersediaanObatService } from '../contexts/ketersediaan-obat/application/KetersediaanObatService';
 import { pesananService } from '../contexts/ketersediaan-obat/application/PesananService';
@@ -13,21 +14,25 @@ import { Screen, Header, Card, Button, Tag, Field, Sheet, SectionTitle } from '.
 import { dialog } from '../components/Dialog';
 
 export default function FaskesDetailScreen({ route, navigation }) {
-  const faskes = route?.params?.faskes || direktoriFaskesService.getAll()[0];
-  const { currentUser, ajukanKlaim, semuaKlaim } = useAuth();
+  useSinkron(); // render ulang saat laporan stok / pesanan baru tersinkron
+  const awal = route?.params?.faskes || direktoriFaskesService.getAll()[0];
+  const faskes = direktoriFaskesService.getById(awal.id) || awal;
+  const auth = useAuth();
+  const { currentUser, ajukanKlaim, semuaKlaim } = auth;
   const isMitra = currentUser?.role === 'Mitra';
+  const pengelola = isMitra && faskes.ownerUserId === currentUser?.id;
 
   const [lapor, setLapor] = useState(null);
   const [beli, setBeli] = useState(null);
   const [qty, setQty] = useState(1);
   const [catatan, setCatatan] = useState('');
   const [, refresh] = useReducer((n) => n + 1, 0);
+  const [mengirim, setMengirim] = useState(null);
 
   const katalog = ketersediaanObatService.getKatalog();
-  const jumlah = ketersediaanObatService.getSummaryObatTersedia(faskes.id);
   const pesanan = pesananService
     .getPesananByFaskes(faskes.id)
-    .filter((p) => isMitra || p.pembeliId === currentUser?.id);
+    .filter((p) => pengelola || p.pembeliId === currentUser?.id);
 
   const telepon = () => {
     if (faskes.telepon && faskes.telepon !== '-') Linking.openURL(`tel:${faskes.telepon}`);
@@ -36,38 +41,55 @@ export default function FaskesDetailScreen({ route, navigation }) {
 
   const bukaRute = () => navigation.navigate('MainTabs', { screen: 'Rute', params: { targetFaskes: faskes } });
 
-  const kirimPesanan = () => {
-    pesananService.buatPesanan({
-      faskesId: faskes.id,
-      faskesNama: faskes.nama,
-      obatId: beli.id,
-      obatNama: beli.nama,
-      jumlah: qty,
-      hargaSatuan: hargaObat(beli.id),
-      pembeliId: currentUser?.id,
-      pembeliNama: currentUser?.nama,
-      metode: 'Ambil sendiri',
-      catatan: catatan.trim() || '-',
-    });
-    setBeli(null);
-    refresh();
-    dialog.show('Pesananmu tercatat', 'Tunggu statusnya jadi "Siap diambil" sebelum berangkat, ya.');
-  };
-
-  const menunggu = semuaKlaim.some((k) => k.faskesId === faskes.id && k.status.startsWith('Menunggu'));
-
-  const klaim = () => {
+  const kirimPesanan = async () => {
+    setMengirim('pesan');
     try {
-      ajukanKlaim(faskes.id, faskes.nama);
-      dialog.show('Klaim terkirim', 'Tunggu admin memeriksa dulu, ya.');
+      await pesananService.buatPesanan({ faskesId: faskes.id, obatId: beli.id, jumlah: qty, catatan: catatan.trim() });
+      setBeli(null);
+      refresh();
+      dialog.show('Pesananmu terkirim', 'Tunggu statusnya jadi "Siap diambil" sebelum berangkat, ya.');
     } catch (err) {
-      dialog.show('Belum bisa diklaim', err.message);
+      dialog.show('Pesanan belum terkirim', err.message);
+    } finally {
+      setMengirim(null);
     }
   };
 
-  const ubahStatus = (id, status) => {
-    pesananService.updateStatusPesanan(id, status);
-    refresh();
+  const menunggu = semuaKlaim.some((k) => k.faskesId === faskes.id && k.status === 'Diajukan');
+
+  const klaim = async () => {
+    setMengirim('klaim');
+    try {
+      await ajukanKlaim(faskes.id);
+      dialog.show('Klaim terkirim', 'Tunggu admin memeriksa dulu, ya.');
+    } catch (err) {
+      dialog.show('Belum bisa diklaim', err.message);
+    } finally {
+      setMengirim(null);
+    }
+  };
+
+  const ubahStatus = async (id, status) => {
+    setMengirim(id + status);
+    try {
+      await pesananService.updateStatusPesanan(id, status);
+      refresh();
+    } catch (err) {
+      dialog.show('Status belum berubah', err.message);
+    } finally {
+      setMengirim(null);
+    }
+  };
+
+  const bukaLapor = (obat) => {
+    if (perluLogin(auth, dialog, navigation, 'melaporkan stok obat')) setLapor(obat);
+  };
+
+  const bukaPesan = (obat) => {
+    if (!perluLogin(auth, dialog, navigation, 'memesan obat')) return;
+    setQty(1);
+    setCatatan('');
+    setBeli(obat);
   };
 
   return (
@@ -95,6 +117,7 @@ export default function FaskesDetailScreen({ route, navigation }) {
             icon="shield-checkmark-outline"
             variant="outline"
             disabled={menunggu}
+            loading={mengirim === 'klaim'}
             onPress={klaim}
           />
         ) : null}
@@ -102,10 +125,12 @@ export default function FaskesDetailScreen({ route, navigation }) {
         <SectionTitle title="Obat di sini" />
         {katalog.map((obat) => {
           const stok = ketersediaanObatService.getStokFaskes(faskes.id, obat.id);
-          const hitung = jumlah.find((j) => j.id === obat.id);
-          const habis = stok.status === 'Habis' || hitung?.jumlah === 0;
-          const ada = !habis && (stok.status === 'Ada' || hitung?.jumlah > 0);
-          const label = habis ? 'Habis' : hitung ? `Sisa ${hitung.jumlah} ${hitung.satuan}` : ada ? 'Tersedia' : 'Belum ada kabar';
+          const habis = stok.status === 'Habis';
+          const ada = stok.status === 'Ada';
+          const label = !stok.lastReportedAt
+            ? 'Belum ada kabar'
+            : `${habis ? 'Habis' : ada ? 'Tersedia' : 'Belum pasti'} · ${stok.kesegaran.split(' ')[0]}${stok.reportedByRole === 'Mitra' ? ' · dari apoteker' : ''}${stok.hasConflict ? ' · ada laporan berbeda' : ''}`;
+          const keras = obat.golongan === 'Obat Keras';
 
           return (
             <Card key={obat.id} style={{ gap: space.md }}>
@@ -115,17 +140,17 @@ export default function FaskesDetailScreen({ route, navigation }) {
                 </View>
                 <View style={{ flex: 1, gap: space.xs }}>
                   <Text style={styles.obat}>{obat.nama}</Text>
-                  <Text style={font.caption}>{obat.kategori} · {rupiah(hargaObat(obat.id))}</Text>
+                  <Text style={font.caption}>{obat.kategori}{keras ? ' · perlu resep' : ` · ± ${rupiah(hargaObat(obat.id))}`}</Text>
                   <Tag label={label} tone={habis ? 'red' : ada ? 'green' : 'gray'} />
                 </View>
               </View>
               <View style={styles.row}>
-                {isMitra ? (
-                  <Button title="Perbarui stok" variant="outline" size="sm" onPress={() => setLapor(obat)} style={{ flex: 1 }} />
+                {pengelola ? (
+                  <Button title="Perbarui stok" variant="outline" size="sm" onPress={() => bukaLapor(obat)} style={{ flex: 1 }} />
                 ) : (
                   <>
-                    <Button title="Lapor stok" variant="outline" size="sm" onPress={() => setLapor(obat)} style={{ flex: 1 }} />
-                    <Button title="Pesan" size="sm" disabled={!ada} onPress={() => { setQty(1); setCatatan(''); setBeli(obat); }} style={{ flex: 1 }} />
+                    <Button title="Lapor stok" variant="outline" size="sm" onPress={() => bukaLapor(obat)} style={{ flex: 1 }} />
+                    <Button title="Pesan" size="sm" disabled={habis || keras} onPress={() => bukaPesan(obat)} style={{ flex: 1 }} />
                   </>
                 )}
               </View>
@@ -133,21 +158,30 @@ export default function FaskesDetailScreen({ route, navigation }) {
           );
         })}
 
-        <SectionTitle title={isMitra ? 'Pesanan masuk' : 'Pesananmu di sini'} />
+        <SectionTitle title={pengelola ? 'Pesanan masuk' : 'Pesananmu di sini'} />
         {pesanan.length === 0 ? (
           <Text style={[font.body, styles.empty]}>Belum ada pesanan.</Text>
         ) : (
           pesanan.map((p) => (
             <Card key={p.id} style={{ gap: space.sm }}>
               <Text style={styles.obat}>{p.obatNama}</Text>
-              <Text style={font.body}>{p.jumlah} buah · {rupiah(p.totalHarga)}{isMitra ? ` · ${p.pembeliNama}` : ''}</Text>
+              <Text style={font.body}>{p.jumlah} buah · {rupiah(p.totalHarga)}{pengelola ? ` · ${p.pembeliNama}` : ''}</Text>
               {p.catatan && p.catatan !== '-' ? <Text style={font.caption}>Catatan: {p.catatan}</Text> : null}
-              <Tag label={p.status} tone="amber" />
-              {isMitra ? (
+              <Tag label={p.status} tone={p.status === 'Dibatalkan' ? 'red' : p.status === 'Siap diambil' || p.status === 'Selesai' ? 'green' : 'amber'} />
+              {pengelola && p.status === 'Menunggu konfirmasi' ? (
                 <View style={styles.row}>
-                  <Button title="Disiapkan" variant="outline" size="sm" onPress={() => ubahStatus(p.id, 'Sedang disiapkan')} style={{ flex: 1 }} />
-                  <Button title="Siap diambil" size="sm" onPress={() => ubahStatus(p.id, 'Siap diambil')} style={{ flex: 1 }} />
+                  <Button title="Tolak" variant="outline" size="sm" loading={mengirim === p.id + 'Dibatalkan'} onPress={() => ubahStatus(p.id, 'Dibatalkan')} style={{ flex: 1 }} />
+                  <Button title="Siapkan" size="sm" loading={mengirim === p.id + 'Sedang disiapkan'} onPress={() => ubahStatus(p.id, 'Sedang disiapkan')} style={{ flex: 1 }} />
                 </View>
+              ) : null}
+              {pengelola && p.status === 'Sedang disiapkan' ? (
+                <Button title="Siap diambil" size="sm" loading={mengirim === p.id + 'Siap diambil'} onPress={() => ubahStatus(p.id, 'Siap diambil')} />
+              ) : null}
+              {pengelola && p.status === 'Siap diambil' ? (
+                <Button title="Sudah diambil" size="sm" variant="outline" loading={mengirim === p.id + 'Selesai'} onPress={() => ubahStatus(p.id, 'Selesai')} />
+              ) : null}
+              {!pengelola && p.status === 'Menunggu konfirmasi' ? (
+                <Button title="Batalkan" size="sm" variant="outline" loading={mengirim === p.id + 'Dibatalkan'} onPress={() => ubahStatus(p.id, 'Dibatalkan')} />
               ) : null}
             </Card>
           ))
@@ -159,7 +193,7 @@ export default function FaskesDetailScreen({ route, navigation }) {
           <>
             <View>
               <Text style={font.heading}>{beli.nama}</Text>
-              <Text style={font.body}>{rupiah(hargaObat(beli.id))} per buah</Text>
+              <Text style={font.body}>± {rupiah(hargaObat(beli.id))} per buah (harga pasti di apotek)</Text>
             </View>
             <View style={styles.between}>
               <Text style={font.label}>Jumlah (maks. 5)</Text>
@@ -178,7 +212,7 @@ export default function FaskesDetailScreen({ route, navigation }) {
               <Text style={font.label}>Total, bayar di tempat</Text>
               <Text style={styles.total}>{rupiah(qty * hargaObat(beli.id))}</Text>
             </View>
-            <Button title="Kirim pesanan" onPress={kirimPesanan} />
+            <Button title="Kirim pesanan" onPress={kirimPesanan} loading={mengirim === 'pesan'} />
           </>
         ) : null}
       </Sheet>
