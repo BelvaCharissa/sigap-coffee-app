@@ -1,0 +1,16 @@
+{
+  "name": "sigap-integration-service",
+  "version": "1.0.0",
+  "description": "Layanan integrasi SIGAP (di luar STB): menggabungkan API SIGAP, KKB (ciciclaypot) dan NusaJalur (matchabaobei).",
+  "type": "commonjs",
+  "main": "server.js",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "license": "MIT"
+}
